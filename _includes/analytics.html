@@ -1,0 +1,103 @@
+{%- comment -%}
+  Google Analytics 4 - account "eJukebox", property "eJukebox websites", set up Mon 7 December 2026.
+  The same tag (G-H3T9BP2DNE) and this same file run on ejukebox.com.au, ejukebox.music, ejukebox.tv
+  and whisperscape.live; the master copy and full notes are in MusicbotAU/ejukebox-website
+  (_includes/analytics.html). Cross-domain linking is set in Analytics, not here.
+
+  - A page opts out with `analytics: false` in its front matter (the app's privacy and account deletion pages do).
+  - The enquiry form sends generate_lead / form_error through ejxTrack() (see the layout).
+  - NEVER send a name, email, phone number, venue name or anything typed into a box.
+  - Our own visits: open any page once with ?ejx_internal=1 on each device (?ejx_internal=0 undoes it).
+{%- endcomment -%}
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-H3T9BP2DNE"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  (function () {
+    // Our own visits. 'set' and BEFORE 'js': the container ignores traffic_type passed to
+    // config, and sends the page view as soon as it sees 'js' (both tested 7 December 2026).
+    try {
+      var flag = new URLSearchParams(window.location.search).get('ejx_internal');
+      if (flag === '1') localStorage.setItem('ejx_internal', '1');
+      if (flag === '0') localStorage.removeItem('ejx_internal');
+      if (localStorage.getItem('ejx_internal') === '1') gtag('set', { traffic_type: 'internal' });
+    } catch (e) {}
+    gtag('js', new Date());
+    gtag('config', 'G-H3T9BP2DNE');
+  })();
+
+  // One call for every form and click below. Values are cut to 100 characters, Analytics' limit.
+  window.ejxTrack = function (name, params) {
+    try {
+      var p = {};
+      for (var k in (params || {})) {
+        var v = params[k];
+        if (v === undefined || v === null || v === '') continue;
+        p[k] = typeof v === 'string' ? v.slice(0, 100) : v;
+      }
+      gtag('event', name, p);
+    } catch (e) {}
+  };
+
+  (function () {
+    function where(el) {
+      if (el.closest('footer')) return 'footer';
+      if (el.closest('header, nav')) return 'header';
+      return 'page';
+    }
+
+    // Phone, email, app store and trial stream links, anywhere on the page.
+    // Only the kind of link and where it sits are sent, never the address itself
+    // (the contact form's fallback email link carries the whole enquiry).
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var href = a.getAttribute('href') || '';
+      if (/^tel:/i.test(href)) {
+        ejxTrack('click_phone', { link_location: where(a) });
+      } else if (/^mailto:/i.test(href)) {
+        ejxTrack('click_email', { link_location: where(a) });
+      } else if (/apps\.apple\.com|play\.google\.com/i.test(href)) {
+        ejxTrack('app_store_click', { store: /apple/i.test(href) ? 'App Store' : 'Google Play', link_location: where(a) });
+      } else if (/\/\/listen\d*\.ejukebox\.net\//i.test(href)) {
+        ejxTrack('trial_stream_open', { link_location: where(a) });
+      }
+    }, true);
+
+    // Our own videos are plain <video> tags, which Analytics' built-in video tracking
+    // (YouTube only) does not see. Background loops are skipped.
+    function title(v) {
+      var fig = v.closest('figure');
+      var cap = fig && fig.querySelector('figcaption span');
+      if (cap && cap.textContent.trim()) return cap.textContent.trim();
+      if (fig && fig.getAttribute('data-vid')) return fig.getAttribute('data-vid');
+      var src = v.currentSrc || '';
+      return src.split('/').pop().split('?')[0] || 'video';
+    }
+    function ours(v) { return v && v.tagName === 'VIDEO' && !v.loop && !v.autoplay; }
+
+    document.addEventListener('play', function (e) {
+      var v = e.target;
+      if (!ours(v) || v.getAttribute('data-ejx-start')) return;
+      v.setAttribute('data-ejx-start', '1');
+      ejxTrack('video_start', { video_title: title(v), video_provider: 'eJukebox' });
+    }, true);
+    document.addEventListener('timeupdate', function (e) {
+      var v = e.target;
+      if (!ours(v) || !v.duration) return;
+      var pct = v.currentTime / v.duration * 100;
+      [25, 50, 75].forEach(function (m) {
+        if (pct >= m && !v.getAttribute('data-ejx-' + m)) {
+          v.setAttribute('data-ejx-' + m, '1');
+          ejxTrack('video_progress', { video_title: title(v), video_percent: m, video_provider: 'eJukebox' });
+        }
+      });
+    }, true);
+    document.addEventListener('ended', function (e) {
+      var v = e.target;
+      if (!ours(v) || v.getAttribute('data-ejx-done')) return;
+      v.setAttribute('data-ejx-done', '1');
+      ejxTrack('video_complete', { video_title: title(v), video_percent: 100, video_provider: 'eJukebox' });
+    }, true);
+  })();
+</script>

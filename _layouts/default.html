@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+{% unless page.analytics == false %}{% include analytics.html %}{% endunless %}
 <title>{{ page.title | default: site.title }}</title>
 <meta name="description" content="{{ page.description | default: site.description | strip_newlines }}">
 <link rel="canonical" href="{{ page.url | absolute_url }}">
@@ -1424,6 +1425,7 @@ html.motion-off .ask__caret{animation:none}
         btn.disabled = false;
         btn.textContent = label;
         say('That did not go through. Nothing is lost - press ' + label + ' again in a moment.', 'bad');
+        if (window.ejxTrack) ejxTrack('form_error', { form_name: 'contact', form_location: form.site.value });
       }
 
       fetch(ENDPOINT, {
@@ -1442,6 +1444,8 @@ html.motion-off .ask__caret{animation:none}
               el.hidden = true;
             });
             say('Got it. We will come back to you shortly - normally the same day.', 'good');
+            // Analytics: that an enquiry arrived and from which site, never what was typed
+            if (window.ejxTrack) ejxTrack('generate_lead', { form_name: 'contact', form_location: form.site.value });
           } else {
             fail();
           }
