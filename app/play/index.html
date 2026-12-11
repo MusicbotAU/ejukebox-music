@@ -137,7 +137,7 @@ a{color:var(--brass)}
 .sec{margin:0 0 22px}
 .sec__h{display:flex;align-items:baseline;gap:12px;margin:14px 0 8px;cursor:pointer;user-select:none}
 .sec__h h2{font-family:var(--display);font-weight:600;font-size:clamp(1.2rem,2vw,1.5rem);letter-spacing:-.015em;margin:0}
-.sec__h .n{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
+.sec__h .n{white-space:nowrap;font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
 .sec__h .car{margin-left:auto;color:var(--mut);transition:transform 320ms var(--ease)}
 .sec.folded .sec__h .car{transform:rotate(-90deg)}
 .sec.folded .rows{display:none}
@@ -165,13 +165,29 @@ a{color:var(--brass)}
 .row .acts button.fav svg{fill:var(--ember)}
 .empty{color:var(--soft);padding:26px 8px;text-align:center}
 .empty b{color:var(--ivory)}
-.venues{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin;margin-bottom:6px;min-width:0;max-width:100%}
-.vcard{flex:0 0 132px;border:1px solid var(--line);background:var(--room-2);border-radius:16px;padding:10px;cursor:pointer;text-align:center;color:var(--ivory)}
-.vcard:hover{border-color:var(--brass-line)}
-.vcard.playing{border-color:var(--ember-line);background:var(--ember-soft)}
-.vcard img{width:72px;height:72px;border-radius:14px;object-fit:cover;background:var(--room-3);display:block;margin:2px auto 8px}
-.vcard .nm{font-weight:600;font-size:.86rem;line-height:1.2}
-.vcard .on{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;color:var(--ember);text-transform:uppercase;margin-top:4px}
+/* Venues: one card per venue, its music zones as buttons. A swipe strip on a phone, a wrapping grid from 760px so a mouse never scrolls sideways. */
+.venues{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;margin-bottom:6px;min-width:0;max-width:100%;-webkit-overflow-scrolling:touch}
+.venues::-webkit-scrollbar{display:none}
+.sec.folded .venues{display:none}
+.vn{flex:0 0 236px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;border:1px solid var(--line);background:var(--room-2);border-radius:16px;padding:10px 12px 10px 10px;cursor:pointer;text-align:left;color:var(--ivory);min-width:0;user-select:none;transition:background-color 320ms var(--ease),border-color 320ms var(--ease)}
+.vn:hover{border-color:var(--brass-line)}
+.vn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.vn.playing{border-color:var(--ember-line);background:var(--ember-soft)}
+.vn .logo{width:44px;height:44px;border-radius:11px;object-fit:cover;background:var(--room-3);display:block}
+.vn .logo.txt{display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;color:#fff;font-size:.95rem}
+.vn__t{min-width:0}
+.vn__nm{font-weight:600;font-size:.94rem;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.vn__on{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;color:var(--ember);text-transform:uppercase;margin-top:5px}
+.vn__on i{width:6px;height:6px;border-radius:50%;background:var(--ember);flex:0 0 auto}
+.vn__z{display:flex;align-items:center;gap:4px;margin-top:6px}
+.vn__z span{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;color:var(--mut);text-transform:uppercase;margin-right:2px}
+.vz{font:inherit;font-size:.72rem;font-weight:600;line-height:1;color:var(--soft);background:transparent;border:1px solid var(--line-2);border-radius:var(--r-pill);min-width:26px;height:26px;padding:0 6px;cursor:pointer;white-space:nowrap}
+.vz:hover{color:var(--ivory);border-color:var(--brass)}
+.vz.playing{color:var(--ember);border-color:var(--ember-line);background:var(--ember-soft)}
+@media (min-width:760px){
+  .venues{display:grid;grid-template-columns:repeat(auto-fill,minmax(204px,1fr));overflow:visible;padding:2px 0 4px}
+  .vn{flex:none}
+}
 .first{display:grid;gap:14px;grid-template-columns:1fr;margin:4px 0 20px}
 @media (min-width:760px){.first{grid-template-columns:1.2fr .8fr}}
 .first .card{border:1px solid var(--line);border-radius:var(--r);background:var(--room-2);padding:18px 20px}
@@ -409,6 +425,16 @@ function visibleStations() {
   return out;
 }
 function hiddenSet() { var h = {}; prefs.hidden.forEach(function (id) { h[id] = 1; }); return h; }
+// A venue with several music zones arrives as one feed per zone, named "Venue 1", "Venue 02". One card per venue.
+function venueGroups(list) {
+  var out = [], at = {};
+  list.forEach(function (s) {
+    var m = /^(.*\S)\s+0*(\d{1,2})$/.exec(s.name), name = m ? m[1] : s.name;
+    if (!at[name]) { at[name] = { name: name, zones: [] }; out.push(at[name]); }
+    at[name].zones.push(s);
+  });
+  return out;
+}
 function venues() { var h = hiddenSet(); return catalog ? catalog.stations.filter(function (s) { return s.venueFeed && !h[s.id]; }) : []; }
 function favourites() { return prefs.favourites.map(function (id) { return byId[id]; }).filter(Boolean); }
 function sections() {
@@ -456,8 +482,16 @@ function render() {
   renderFirst();
   var v = venues();
   var cur = player.station ? player.station.id : null;
-  $('venues').innerHTML = v.length ? '<div class="sec"><div class="sec__h" data-fold="venues"><h2>Live from eJukebox venues</h2><span class="n">' + v.length + ' on air</span></div><div class="venues">' +
-    v.map(function (s) { return '<button class="vcard' + (cur === s.id && player.wanted ? ' playing' : '') + '" data-id="' + esc(s.id) + '">' + logoHtml(s, 'logo') + '<div class="nm">' + esc(s.name) + '</div><div class="on">on air</div></button>'; }).join('') + '</div></div>' : '';
+  var vFold = prefs.collapsed.indexOf('venues') >= 0;
+  $('venues').innerHTML = v.length ? '<section class="sec' + (vFold ? ' folded' : '') + '"><div class="sec__h" data-fold="venues" role="button" tabindex="0" aria-expanded="' + (!vFold) + '"><h2>Live from eJukebox venues</h2><span class="n">' + v.length + ' on air</span><span class="car">&#9660;</span></div><div class="venues">' +
+    (vFold ? '' : venueGroups(v).map(function (g) {
+      var on = function (s) { return cur === s.id && player.wanted; };
+      var many = g.zones.length > 1;
+      return '<div class="vcard vn' + (g.zones.some(on) ? ' playing' : '') + '" data-id="' + esc(g.zones[0].id) + '" role="button" tabindex="0" aria-label="' + esc(g.name) + '">' + logoHtml(g.zones[0], 'logo') +
+        '<div class="vn__t"><div class="vn__nm" title="' + esc(g.name) + '">' + esc(g.name) + '</div>' +
+        (many ? '<div class="vn__z"><span>Zone</span>' + g.zones.map(function (s, i) { return '<button class="vcard vz' + (on(s) ? ' playing' : '') + '" data-id="' + esc(s.id) + '" aria-label="' + esc(g.name) + ', zone ' + (i + 1) + '">' + (i + 1) + '</button>'; }).join('') + '</div>'
+              : '<div class="vn__on"><i></i>On air</div>') + '</div></div>';
+    }).join('')) + '</div></section>' : '';
   var secs = sections();
   var html = secs.map(function (sec) {
     var folded = prefs.collapsed.indexOf(sec.key === 'hidden' ? 'hidden-open' : sec.key) >= 0;
@@ -863,7 +897,7 @@ document.addEventListener('click', function (e) {
   var rowEl = t.closest('.row[data-id], .vcard[data-id]');
   if (rowEl) { var st = byId[rowEl.dataset.id]; if (st) { if (player.station === st && player.wanted) { $('npDlg').showModal(); renderNp(); } else play(st); } return; }
   var fold = t.closest('[data-fold]');
-  if (fold) { if (fold.dataset.fold !== 'venues') toggleFold(fold.dataset.fold); return; }
+  if (fold) { toggleFold(fold.dataset.fold); return; }
   var c = t.closest('[data-country]'); if (c) { near = null; savePrefs({ country: prefs.country === c.dataset.country ? null : c.dataset.country, region: null }); return; }
   var rg = t.closest('[data-region]'); if (rg) { near = null; savePrefs({ region: rg.dataset.region || null }); return; }
   var g = t.closest('[data-genre]'); if (g) { genre = g.dataset.genre || null; render(); return; }
@@ -889,7 +923,7 @@ document.addEventListener('keydown', function (e) {
   else if (e.key === 'ArrowRight' || e.key === 'MediaTrackNext') step(1);
   else if (e.key === 'ArrowLeft' || e.key === 'MediaTrackPrevious') step(-1);
   else if (e.key === 'Escape') { closeMenu(); }
-  var fk = e.target.closest && e.target.closest('[data-fold], .row[data-id]'); if (fk && e.key === 'Enter') { e.preventDefault(); fk.click(); }
+  var fk = e.target.closest && e.target.closest('[data-fold], .row[data-id], .vcard[data-id]'); if (fk && e.key === 'Enter') { e.preventDefault(); fk.click(); }
 });
 var qTimer = null;
 $('q').addEventListener('input', function () { var v = $('q').value; $('searchWrap').classList.toggle('has', !!v); if (qTimer) clearTimeout(qTimer); qTimer = setTimeout(function () { query = v; render(); }, 120); });
