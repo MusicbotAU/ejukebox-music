@@ -28,6 +28,7 @@ sitemap_priority: "1.0"
      ======================================================================= -->
 <section class="band band--flush" aria-labelledby="hero-h" style="padding-bottom:clamp(44px,5vw,72px)">
   <div class="wrap">
+    <a class="ap-pill" href="#app"><b>Free app</b><span>Every radio station in Australia and New Zealand.</span><span>Listen now &rarr;</span></a>
     <p class="eyebrow eyebrow--ash">Background music for pubs and bars</p>
     <h1 id="hero-h">You have been in the wrong room. You just could not say why.</h1>
     <p class="drop">It was the music.</p>
@@ -65,6 +66,68 @@ sitemap_priority: "1.0"
     <button class="playbtn" type="button" data-play>Pause the demo</button>
   </div>
 </section>
+
+<!-- ================================================== THE APP, UP FRONT ====
+     The free radio app used to be one word in the menu. This puts a working
+     slice of the player on the front page: every row opens the real thing.
+     Station counts are read from the live catalogue; the words stand without them.
+     ======================================================================= -->
+<style>
+.ap-pill{display:inline-flex;align-items:center;gap:10px;max-width:100%;margin:0 0 22px;padding:8px 16px 8px 12px;border:1px solid var(--ember-line);border-radius:999px;background:var(--ember-soft);color:var(--ivory);text-decoration:none;font-size:.92rem;line-height:1.3}
+.ap-pill b{color:var(--ember);font-family:var(--mono);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;font-weight:600;white-space:nowrap}
+.ap-pill span:last-child{color:var(--brass);white-space:nowrap}
+.ap-pill:hover{border-color:var(--ember)}
+@media (max-width:560px){.ap-pill{border-radius:16px;flex-wrap:wrap;gap:4px 10px}}
+.ap{display:grid;gap:clamp(26px,4vw,56px);align-items:center}
+@media (min-width:900px){.ap{grid-template-columns:minmax(0,1fr) minmax(0,460px)}}
+.ap h2{margin-top:0}
+.ap-dev{border:1px solid var(--line-2,rgba(255,255,255,.14));border-radius:22px;background:var(--room-2);box-shadow:0 40px 90px -50px rgba(255,122,85,.55);overflow:hidden}
+.ap-dev__top{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.ap-dev__top strong{font-family:var(--display);font-size:1.02rem;display:block;line-height:1.2}
+.ap-dev__top small{font-family:var(--mono);font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:var(--mut,#8d8290)}
+.ap-row{display:grid;grid-template-columns:52px minmax(0,1fr) 40px;gap:14px;align-items:center;padding:11px 16px;color:var(--ivory);text-decoration:none;border-bottom:1px solid var(--line);transition:background-color .3s}
+.ap-row:hover,.ap-row:focus-visible{background:var(--ember-soft)}
+.ap-row img,.ap-row .ap-ico{width:52px;height:52px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--room-3);object-fit:cover}
+.ap-row .ap-ico svg{width:24px;height:24px;fill:none;stroke:var(--brass);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ap-row b{display:block;font-weight:600;font-size:1rem;line-height:1.25}
+.ap-row i{display:block;font-style:normal;color:var(--soft);font-size:.86rem;line-height:1.3}
+.ap-play{width:40px;height:40px;border-radius:50%;border:1px solid var(--ember-line);display:flex;align-items:center;justify-content:center;color:var(--ember);transition:background-color .3s,color .3s}
+.ap-play svg{width:14px;height:14px;fill:currentColor;margin-left:2px}
+.ap-row:hover .ap-play{background:var(--ember);color:var(--ember-ink)}
+.ap-dev__all{display:block;padding:14px 18px;text-align:center;font-weight:600;color:var(--brass);text-decoration:none}
+.ap-dev__all:hover{color:var(--ivory)}
+</style>
+{%- assign play = '/app/play/' | relative_url -%}
+<section class="band band--warm" id="app" aria-labelledby="apph">
+  <div class="wrap ap">
+    <div>
+      <p class="eyebrow eyebrow--ember">The free eJukebox Music app</p>
+      <h2 id="apph">Every radio station in Australia and New Zealand. Press play.</h2>
+      <p class="lede">The same people who put the music into pubs made a radio app for everyone else. <strong data-ap-count>Every station we can find</strong>, each at the best sound it broadcasts, with our own channels and live eJukebox venues at the top. Free, and no account needed.</p>
+      <div class="btn-row">
+        <a class="btn btn--primary" href="{{ play }}">Listen now, in your browser</a>
+        {%- if site.app.ios_url != "" %}
+        <a class="btn btn--ghost" href="{{ site.app.ios_url }}">Get it on the App Store</a>
+        {%- endif %}
+        {%- if site.app.android_url != "" %}
+        <a class="btn btn--ghost" href="{{ site.app.android_url }}">Get it on Google Play</a>
+        {%- endif %}
+        <a class="btn btn--ghost" href="{{ '/app/' | relative_url }}">About the app</a>
+      </div>
+    </div>
+    <div class="ap-dev">
+      <div class="ap-dev__top"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>eJukebox Music</strong><small data-ap-stats>Australia and New Zealand</small></div></div>
+      <a class="ap-row" href="{{ play }}?s=ejukebox-ejukebox-hits"><img src="https://stejukenationwide.blob.core.windows.net/music/logos/tiles/d2fbeae4fc3b2f27.png" alt="" width="52" height="52" loading="lazy"><span><b>eJukebox Hits</b><i>Today's biggest hits, mixed the eJukebox way</i></span><span class="ap-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span></a>
+      <a class="ap-row" href="{{ play }}?s=ejukebox-ejukebox-smooth"><img src="https://stejukenationwide.blob.core.windows.net/music/logos/tiles/ea9c42ceb80bb94a.png" alt="" width="52" height="52" loading="lazy"><span><b>Jukebox Classic Hits</b><i>All killer, no coins</i></span><span class="ap-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span></a>
+      <a class="ap-row" href="{{ play }}"><span class="ap-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v10h16V10M2 10l10-6 10 6M9 20v-6h6v6"/></svg></span><span><b>Live from eJukebox venues</b><i data-ap-venues>Hear what is playing in a real pub right now</i></span><span class="ap-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span></a>
+      <a class="ap-row" href="{{ play }}"><span class="ap-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span><b>Stations near you</b><i>Your local stations, and every other town's</i></span><span class="ap-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span></a>
+      <a class="ap-dev__all" href="{{ play }}">Open the player</a>
+    </div>
+  </div>
+</section>
+<script>
+(function(){if(!window.fetch)return;fetch('https://stejukenationwide.blob.core.windows.net/music/stations.json').then(function(r){return r.json()}).then(function(c){var n=c.stats&&c.stats.stations;if(!n)return;var q=function(s){return document.querySelector(s)};q('[data-ap-count]').textContent=n+' stations';q('[data-ap-stats]').textContent=n+' stations · '+c.stats.hd+' in HD';var v=c.stations.filter(function(s){return s.venueFeed}).length;if(v)q('[data-ap-venues]').textContent=v+' on air right now';}).catch(function(){});})();
+</script>
 
 <!-- ============================================ NINETY OUT OF A HUNDRED ==== -->
 <section class="band band--cold" aria-labelledby="ninety-h">
