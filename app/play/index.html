@@ -202,7 +202,9 @@ h1,h2,h3,p{margin:0}
 .play .i{width:24px;height:24px}
 .play .i-play{margin-left:4px}
 .play .spin{color:var(--ink);width:26px;height:26px}
-.spk{display:inline-flex;align-items:center;gap:6px;margin-top:6px;min-height:34px;padding:5px 10px;border-radius:10px;background:var(--card);color:var(--accent);font-size:13px;font-weight:700}
+.bar__st .tiny{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar__st .tiny+.tiny:not(:empty){margin-top:3px}
+.spk{display:inline-flex;align-items:center;gap:6px;margin-top:4px;min-height:34px;max-width:100%;padding:5px 10px;border-radius:10px;background:var(--card);color:var(--accent);font-size:13px;font-weight:700;position:relative}
+.spk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.spk::after{content:"";position:absolute;inset:-5px 0}
 .spk .i{width:16px;height:16px}
 .roll{overflow:hidden;white-space:nowrap;position:relative}
 .roll>span{display:inline-block;white-space:nowrap}
@@ -217,7 +219,7 @@ h1,h2,h3,p{margin:0}
 .vol{display:none;align-items:center;gap:8px;color:var(--dim)}
 .vol input{flex:1;min-width:0;width:100%;accent-color:var(--accent);height:24px;cursor:pointer}
 @media (min-width:760px),(hover:hover) and (pointer:fine){.canvol .vol{display:flex}}
-@media (max-width:759px){.bar .vol{display:none!important}}
+@media (max-width:899px){.bar .vol{display:none!important}}
 
 /* ---- the full player: a sheet on a phone, the right-hand side of a wide window ---- */
 .lg{display:contents}
@@ -245,6 +247,7 @@ h1,h2,h3,p{margin:0}
 .route i{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--accent);font-style:normal}
 .route.on i{color:var(--live)}
 .route .i{width:26px;height:26px}
+.np .spk,.np__here{display:none}
 .np>.np__c{display:flex;align-items:center;justify-content:center;gap:clamp(6px,3.6vw,14px);margin:auto -16px 12px;padding-top:12px;align-self:stretch;max-width:none}
 .np__c .skip{width:60px;height:60px}.np__c .skip .i{width:28px;height:28px}
 .np__c .play{width:88px;height:88px}.np__c .play .i{width:36px;height:36px}.np__c .play .i-play{margin-left:6px}
@@ -279,6 +282,13 @@ html:has(dialog[open]){overflow:hidden}
 .pk small{font-size:14px;font-weight:500;color:var(--dim)}
 .pk[aria-pressed=true]{color:var(--accent)}
 .pkh{padding:16px 24px 6px;border-top:1px solid var(--line)}
+#spkDlg h2{font-size:20px;font-weight:700;padding:6px 24px 10px}
+#spkSheet{max-height:78vh;overflow:auto;overscroll-behavior:contain;padding-bottom:max(10px,var(--sab))}
+.pk:disabled{cursor:default}.pk:disabled>.i,.pk:disabled span{opacity:.6}
+.hand{display:flex;align-items:center;gap:20px;padding:18px 24px;border-top:1px solid var(--line)}
+.hand b{display:block;font-size:17px;font-weight:600}.hand p{margin-top:6px;font-size:15px;font-weight:500;line-height:1.45;color:var(--dim)}.hand i{font-style:normal;color:var(--text)}
+.qr{flex:0 0 148px;width:148px;height:148px;border-radius:12px;background:#fff;fill:#000}
+.fine{padding:14px 24px 8px;border-top:1px solid var(--line);font-size:14px;font-weight:500;line-height:1.45;color:var(--dim)}.fine a{color:var(--accent);white-space:nowrap}
 #npDlg{height:calc(100vh - 10px - var(--sat));height:calc(100dvh - 10px - var(--sat));background:var(--bg)}
 #npDlg[open]{display:flex;flex-direction:column}
 #npDlg .grab{flex:0 0 auto}
@@ -294,7 +304,7 @@ html:has(dialog[open]){overflow:hidden}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ---- a tiny phone: the logo gives way first, as in the app ---- */
-@media (max-width:359px){.brand img{width:88px;height:43px}.brand b{font-size:21px}.row{gap:12px;padding:10px}.lw{width:48px;height:48px}.card .lw{width:44px;height:44px}.drop{padding:8px 10px;gap:4px}.drop b{font-size:16px}}
+@media (max-width:359px){.spk .i{display:none}.bar__c{gap:6px}.brand img{width:88px;height:43px}.brand b{font-size:21px}.row{gap:12px;padding:10px}.lw{width:48px;height:48px}.card .lw{width:44px;height:44px}.drop{padding:8px 10px;gap:4px}.drop b{font-size:16px}}
 
 /* ---- from a tablet up: the tabs move to the left-hand side ---- */
 @media (hover:hover){
@@ -355,6 +365,7 @@ html:has(dialog[open]){overflow:hidden}
   .panel .skip,.panel .more{background:var(--card)}
   .bar{display:none}
   .np{padding:0 28px 18px}
+  .panel .np__st{flex-direction:column;gap:3px}.panel .np__here{display:block}.panel .spk{display:inline-flex}.panel .route{display:none}
   .np>.np__art{margin-top:26px;flex-basis:316px}
 }
 /* ---- a small laptop: a narrower rail and player, so the stations still get two columns ---- */
@@ -416,7 +427,7 @@ html:has(dialog[open]){overflow:hidden}
       <button class="round acc" data-do="share" aria-label="Share this station"><svg class="i" aria-hidden="true"><use href="#i-share-square-o"/></svg></button>
     </div>
     <div class="bar__c">
-      <div class="bar__st"><div class="tiny" id="barSt"></div><button class="spk" data-do="air" data-air hidden><svg class="i" aria-hidden="true"><use href="#i-volume-up"/></svg><span data-airword></span></button></div>
+      <div class="bar__st"><div class="tiny" id="barSt"></div><div class="tiny" data-here></div><button class="spk" data-do="sonos" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-volume-up"/></svg><span data-spkword>Play on Sonos</span></button></div>
       <button class="round skip" data-do="prev" data-skip aria-label="Previous station"><svg class="i" aria-hidden="true"><use href="#i-step-backward"/></svg></button>
       <button class="round play" data-do="toggle" data-play aria-label="Play"></button>
       <button class="round skip" data-do="next" data-skip aria-label="Next station"><svg class="i" aria-hidden="true"><use href="#i-step-forward"/></svg></button>
@@ -436,7 +447,7 @@ html:has(dialog[open]){overflow:hidden}
 <dialog id="pick" aria-labelledby="pickTitle"><button class="grab" data-close aria-label="Close"></button><h2 id="pickTitle"></h2><div id="pickRows"></div></dialog>
 <dialog id="npDlg" aria-label="Now playing"><button class="grab" data-close aria-label="Close the player"></button><div id="npIn"></div></dialog>
 <dialog id="acctDlg" aria-label="Your account"><button class="grab" data-close aria-label="Close"></button><div class="sheet" id="acctSheet"></div></dialog>
-<dialog id="spkDlg" aria-label="Play on your Sonos"><button class="grab" data-close aria-label="Close"></button><div class="sheet" id="spkSheet"></div></dialog>
+<dialog id="spkDlg" aria-labelledby="spkTitle"><button class="grab" data-close aria-label="Close"></button><h2 id="spkTitle">Where do you want to listen?</h2><div id="spkSheet"></div></dialog>
 <noscript><p style="padding:24px;text-align:center">The player needs JavaScript. <a href="/app/">Get the free phone app instead</a>.</p></noscript>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
 <symbol id="i-history" viewBox="-128 -1536 1792 1792"><path d="M768 128Q596 128 441 55.5Q286 -17 177 -149Q170 -159 170.5 -171.5Q171 -184 179 -192L316 -330Q326 -339 341 -339Q357 -337 364 -327Q437 -232 543 -180Q649 -128 768 -128Q872 -128 966.5 -168.5Q1061 -209 1130 -278Q1199 -347 1239.5 -441.5Q1280 -536 1280 -640Q1280 -744 1239.5 -838.5Q1199 -933 1130 -1002Q1061 -1071 966.5 -1111.5Q872 -1152 768 -1152Q670 -1152 580 -1116.5Q490 -1081 420 -1015L557 -877Q588 -847 571 -808Q554 -768 512 -768L64 -768Q38 -768 19 -787Q0 -806 0 -832L0 -1280Q0 -1322 40 -1339Q79 -1356 109 -1325L239 -1196Q346 -1297 483.5 -1352.5Q621 -1408 768 -1408Q924 -1408 1066 -1347Q1208 -1286 1311 -1183Q1414 -1080 1475 -938Q1536 -796 1536 -640Q1536 -484 1475 -342Q1414 -200 1311 -97Q1208 6 1066 67Q924 128 768 128ZM896 -928L896 -480Q896 -466 887 -457Q878 -448 864 -448L544 -448Q530 -448 521 -457Q512 -466 512 -480L512 -544Q512 -558 521 -567Q530 -576 544 -576L768 -576L768 -928Q768 -942 777 -951Q786 -960 800 -960L864 -960Q878 -960 887 -951Q896 -942 896 -928Z"/></symbol>
@@ -459,11 +470,14 @@ html:has(dialog[open]){overflow:hidden}
 <symbol id="i-star-half-o" viewBox="-64 -1606 1792 1792"><path d="M1186 -579L1443 -829L1087 -881L1021 -891L991 -951L832 -1273L832 -310L891 -279L1209 -111L1149 -466L1137 -532ZM1638 -841L1275 -487L1361 13Q1366 46 1355 64.5Q1344 83 1321 83Q1304 83 1281 71L832 -165L383 71Q360 83 343 83Q320 83 309 64.5Q298 46 303 13L389 -487L25 -841Q-7 -873 2 -900.5Q11 -928 56 -935L558 -1008L783 -1463Q803 -1504 832 -1504Q860 -1504 881 -1463L1106 -1008L1608 -935Q1653 -928 1662 -900.5Q1671 -873 1638 -841Z"/></symbol>
 <symbol id="i-check" viewBox="0 -1504 1792 1792"><path d="M1643 -902L919 -178L783 -42Q755 -14 715 -14Q675 -14 647 -42L511 -178L149 -540Q121 -568 121 -608Q121 -648 149 -676L285 -812Q313 -840 353 -840Q393 -840 421 -812L715 -517L1371 -1174Q1399 -1202 1439 -1202Q1479 -1202 1507 -1174L1643 -1038Q1671 -1010 1671 -970Q1671 -930 1643 -902Z"/></symbol>
 <symbol id="i-location-arrow" viewBox="-192 -1472 1792 1792"><path d="M1401 -1187L761 93Q744 128 704 128Q699 128 689 126Q667 121 653.5 103.5Q640 86 640 64L640 -512L64 -512Q42 -512 24.5 -525.5Q7 -539 2 -561Q-3 -583 6 -603Q15 -623 35 -633L1315 -1273Q1328 -1280 1344 -1280Q1371 -1280 1389 -1261Q1404 -1247 1407.5 -1226.5Q1411 -1206 1401 -1187Z"/></symbol>
+<symbol id="i-mobile" viewBox="-512 -1536 1792 1792"><path d="M440.5 -71.5Q464 -95 464 -128Q464 -161 440.5 -184.5Q417 -208 384 -208Q351 -208 327.5 -184.5Q304 -161 304 -128Q304 -95 327.5 -71.5Q351 -48 384 -48Q417 -48 440.5 -71.5ZM672 -288L672 -992Q672 -1005 662.5 -1014.5Q653 -1024 640 -1024L128 -1024Q115 -1024 105.5 -1014.5Q96 -1005 96 -992L96 -288Q96 -275 105.5 -265.5Q115 -256 128 -256L640 -256Q653 -256 662.5 -265.5Q672 -275 672 -288ZM464 -1152L304 -1152Q288 -1152 288 -1136Q288 -1120 304 -1120L464 -1120Q480 -1120 480 -1136Q480 -1152 464 -1152ZM768 -1152L768 -128Q768 -76 730 -38Q692 0 640 0L128 0Q76 0 38 -38Q0 -76 0 -128L0 -1152Q0 -1204 38 -1242Q76 -1280 128 -1280L640 -1280Q692 -1280 730 -1242Q768 -1204 768 -1152Z"/></symbol>
 <symbol id="i-ellipsis-h" viewBox="-192 -1600 1792 1792"><path d="M384 -800L384 -608Q384 -568 356 -540Q328 -512 288 -512L96 -512Q56 -512 28 -540Q0 -568 0 -608L0 -800Q0 -840 28 -868Q56 -896 96 -896L288 -896Q328 -896 356 -868Q384 -840 384 -800ZM896 -800L896 -608Q896 -568 868 -540Q840 -512 800 -512L608 -512Q568 -512 540 -540Q512 -568 512 -608L512 -800Q512 -840 540 -868Q568 -896 608 -896L800 -896Q840 -896 868 -868Q896 -840 896 -800ZM1408 -800L1408 -608Q1408 -568 1380 -540Q1352 -512 1312 -512L1120 -512Q1080 -512 1052 -540Q1024 -568 1024 -608L1024 -800Q1024 -840 1052 -868Q1080 -896 1120 -896L1312 -896Q1352 -896 1380 -868Q1408 -840 1408 -800Z"/></symbol>
 <symbol id="i-cloud-upload" viewBox="0 -1664 1920 1920"><path d="M1280 -672Q1280 -686 1271 -695L919 -1047Q910 -1056 896 -1056Q882 -1056 873 -1047L522 -696Q512 -684 512 -672Q512 -658 521 -649Q530 -640 544 -640L768 -640L768 -288Q768 -275 777.5 -265.5Q787 -256 800 -256L992 -256Q1005 -256 1014.5 -265.5Q1024 -275 1024 -288L1024 -640L1248 -640Q1261 -640 1270.5 -649.5Q1280 -659 1280 -672ZM1920 -384Q1920 -225 1807.5 -112.5Q1695 0 1536 0L448 0Q263 0 131.5 -131.5Q0 -263 0 -448Q0 -578 70 -688Q140 -798 258 -853Q256 -883 256 -896Q256 -1108 406 -1258Q556 -1408 768 -1408Q924 -1408 1053.5 -1321Q1183 -1234 1242 -1090Q1313 -1152 1408 -1152Q1514 -1152 1589 -1077Q1664 -1002 1664 -896Q1664 -820 1623 -758Q1753 -727 1836.5 -622.5Q1920 -518 1920 -384Z"/></symbol>
 <symbol id="i-bars" viewBox="-128 -1536 1792 1792"><path d="M1536 -192L1536 -64Q1536 -38 1517 -19Q1498 0 1472 0L64 0Q38 0 19 -19Q0 -38 0 -64L0 -192Q0 -218 19 -237Q38 -256 64 -256L1472 -256Q1498 -256 1517 -237Q1536 -218 1536 -192ZM1536 -704L1536 -576Q1536 -550 1517 -531Q1498 -512 1472 -512L64 -512Q38 -512 19 -531Q0 -550 0 -576L0 -704Q0 -730 19 -749Q38 -768 64 -768L1472 -768Q1498 -768 1517 -749Q1536 -730 1536 -704ZM1536 -1216L1536 -1088Q1536 -1062 1517 -1043Q1498 -1024 1472 -1024L64 -1024Q38 -1024 19 -1043Q0 -1062 0 -1088L0 -1216Q0 -1242 19 -1261Q38 -1280 64 -1280L1472 -1280Q1498 -1280 1517 -1261Q1536 -1242 1536 -1216Z"/></symbol>
 <symbol id="i-times" viewBox="-192 -1472 1792 1792"><path d="M1270 -146L1134 -10Q1106 18 1066 18Q1026 18 998 -10L704 -304L410 -10Q382 18 342 18Q302 18 274 -10L138 -146Q110 -174 110 -214Q110 -254 138 -282L432 -576L138 -870Q110 -898 110 -938Q110 -978 138 -1006L274 -1142Q302 -1170 342 -1170Q382 -1170 410 -1142L704 -848L998 -1142Q1026 -1170 1066 -1170Q1106 -1170 1134 -1142L1270 -1006Q1298 -978 1298 -938Q1298 -898 1270 -870L976 -576L1270 -282Q1298 -254 1298 -214Q1298 -174 1270 -146Z"/></symbol>
 <symbol id="i-external-link" viewBox="0 -1664 1792 1792"><path d="M1408 -608L1408 -288Q1408 -169 1323.5 -84.5Q1239 0 1120 0L288 0Q169 0 84.5 -84.5Q0 -169 0 -288L0 -1120Q0 -1239 84.5 -1323.5Q169 -1408 288 -1408L992 -1408Q1006 -1408 1015 -1399Q1024 -1390 1024 -1376L1024 -1312Q1024 -1298 1015 -1289Q1006 -1280 992 -1280L288 -1280Q222 -1280 175 -1233Q128 -1186 128 -1120L128 -288Q128 -222 175 -175Q222 -128 288 -128L1120 -128Q1186 -128 1233 -175Q1280 -222 1280 -288L1280 -608Q1280 -622 1289 -631Q1298 -640 1312 -640L1376 -640Q1390 -640 1399 -631Q1408 -622 1408 -608ZM1792 -1472L1792 -960Q1792 -934 1773 -915Q1754 -896 1728 -896Q1702 -896 1683 -915L1507 -1091L855 -439Q845 -429 832 -429Q819 -429 809 -439L695 -553Q685 -563 685 -576Q685 -589 695 -599L1347 -1251L1171 -1427Q1152 -1446 1152 -1472Q1152 -1498 1171 -1517Q1190 -1536 1216 -1536L1728 -1536Q1754 -1536 1773 -1517Q1792 -1498 1792 -1472Z"/></symbol>
+<symbol id="i-desktop" viewBox="0 -1664 1920 1920"><path d="M1792 -544L1792 -1376Q1792 -1389 1782.5 -1398.5Q1773 -1408 1760 -1408L160 -1408Q147 -1408 137.5 -1398.5Q128 -1389 128 -1376L128 -544Q128 -531 137.5 -521.5Q147 -512 160 -512L1760 -512Q1773 -512 1782.5 -521.5Q1792 -531 1792 -544ZM1920 -1376L1920 -288Q1920 -222 1873 -175Q1826 -128 1760 -128L1216 -128Q1216 -91 1232 -50.5Q1248 -10 1264 20.5Q1280 51 1280 64Q1280 90 1261 109Q1242 128 1216 128L704 128Q678 128 659 109Q640 90 640 64Q640 50 656 20Q672 -10 688 -50Q704 -90 704 -128L160 -128Q94 -128 47 -175Q0 -222 0 -288L0 -1376Q0 -1442 47 -1489Q94 -1536 160 -1536L1760 -1536Q1826 -1536 1873 -1489Q1920 -1442 1920 -1376Z"/></symbol>
+<symbol id="i-tablet" viewBox="-320 -1600 1792 1792"><path d="M621 -83Q640 -102 640 -128Q640 -154 621 -173Q602 -192 576 -192Q550 -192 531 -173Q512 -154 512 -128Q512 -102 531 -83Q550 -64 576 -64Q602 -64 621 -83ZM1024 -288L1024 -1248Q1024 -1261 1014.5 -1270.5Q1005 -1280 992 -1280L160 -1280Q147 -1280 137.5 -1270.5Q128 -1261 128 -1248L128 -288Q128 -275 137.5 -265.5Q147 -256 160 -256L992 -256Q1005 -256 1014.5 -265.5Q1024 -275 1024 -288ZM1152 -1248L1152 -160Q1152 -94 1105 -47Q1058 0 992 0L160 0Q94 0 47 -47Q0 -94 0 -160L0 -1248Q0 -1314 47 -1361Q94 -1408 160 -1408L992 -1408Q1058 -1408 1105 -1361Q1152 -1314 1152 -1248Z"/></symbol>
 </svg>
 <script>
 (function () {
@@ -503,6 +517,8 @@ function normalise(p) {
 }
 var pushTimer = null;
 /** Saves, and sends it to the account. What to draw again is the caller's business (refresh / paint). */
+/** The player may be open in another tab: what that one has saved since is taken on before a list is built from this one's. */
+function freshen() { var p = store.get('ejm.prefs', null); if (p && p.updatedAt > prefs.updatedAt) prefs = normalise(p); }
 function savePrefs(patch) {
   for (var k in patch) prefs[k] = patch[k];
   prefs.updatedAt = Date.now();
@@ -755,7 +771,8 @@ function npShell(box) {
     '<div class="np__stars" data-f="stars"></div>' +
     '<div class="np__st"><span class="tiny" data-f="state"></span>' +
       '<button class="route" data-do="air" data-air hidden><i>' + ico('volume-up') + '</i><span class="tiny" data-airword></span></button>' +
-      '<button class="route" data-do="sonos" aria-haspopup="dialog" aria-label="Play on your Sonos"><i>' + ico('volume-up') + '</i><span class="tiny">Sonos</span></button></div>' +
+      '<button class="route" data-do="sonos" aria-haspopup="dialog"><i>' + ico('volume-up') + '</i><span class="tiny">Sonos</span></button>' +
+      '<span class="tiny np__here" data-here></span><button class="spk" data-do="sonos" aria-haspopup="dialog">' + ico('volume-up') + '<span data-spkword></span></button></div>' +
     '<div class="np__c"><span class="lg" data-f="heart"></span><button class="round skip" data-do="prev" data-skip aria-label="Previous station">' + ico('step-backward') + '</button>' +
       '<button class="round play" data-do="toggle" data-play aria-label="Play"></button><button class="round skip" data-do="next" data-skip aria-label="Next station">' + ico('step-forward') + '</button>' +
       '<button class="round side acc" data-do="share" aria-label="Share this station">' + ico('share-square-o') + '</button></div>' +
@@ -820,7 +837,10 @@ function paint() {
   each('[data-vol]', function (v) { if (document.activeElement !== v) v.value = player.userVol; });
   var speaker = air.on || (air.can && player.wanted);
   each('[data-air]', function (b) { b.hidden = !speaker; b.classList.toggle('on', air.on); b.setAttribute('aria-label', air.on ? 'Playing on a speaker. Change it' : 'Play on a speaker'); });
-  each('[data-airword]', function (w) { w.textContent = w.closest('.route') ? (air.on ? 'On a speaker' : 'AirPlay') : (air.on ? 'On a speaker' : 'Play on a speaker'); });
+  each('[data-airword]', function (w) { w.textContent = air.on ? 'On a speaker' : 'AirPlay'; });
+  each('[data-here]', function (w) { w.textContent = air.on ? 'On AirPlay' : 'On this ' + HERE; });
+  each('[data-spkword]', function (w) { w.textContent = air.on ? 'Change speaker' : 'Play on Sonos'; });
+  each('[data-do=sonos]', function (b) { b.setAttribute('aria-label', air.on ? 'The sound is on an AirPlay speaker. Change it' : 'The sound is on this ' + HERE + '. Play on your Sonos'); });
   if (isFull.matches) paintNp($('panel'));
   if ($('npDlg').open) paintNp($('npIn'));
   markRows();
@@ -923,6 +943,7 @@ audio.addEventListener('pause', function () { if (player.wanted && player.state 
 /** how: the tab it was picked on, 'skip' for next / previous, 'again' for the play button on the station already here. */
 function play(s, how) {
   if (!s) return;
+  freshen();
   var picked = how !== 'skip' && how !== 'again';
   if (picked) { queueTab = how; queueCache = null; }
   player.station = s; player.wanted = true; player.attempts = 0; failureSince = 0; player.song = null; player.linked = false;
@@ -981,15 +1002,99 @@ if (air.known) {
   audio.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', function () { air.on = !!audio.webkitCurrentPlaybackTargetIsWireless; paint(); });
 }
 function speakers() { if (audio.webkitShowPlaybackTargetPicker) audio.webkitShowPlaybackTargetPicker(); }
+var HERE = (function () {
+  var u = navigator.userAgent;
+  if (/iphone|ipod/i.test(u) || (/android/i.test(u) && /mobile/i.test(u))) return 'phone';
+  if (/ipad/i.test(u) || (/macintosh/i.test(u) && navigator.maxTouchPoints > 1)) return 'iPad';
+  return /android/i.test(u) ? 'tablet' : 'computer';
+})();
+/** The same question the phone app asks. What a web page cannot do itself is handed to the app, at the same station. */
 function drawSonos() {
-  var s = player.station, phone = /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  var app = phone && s ? '<a class="pillb fill" href="/listen/#' + encodeURIComponent(s.id) + '">Open this station in the app</a>' : '<a class="pillb fill" href="/app/#get">Get the phone app</a>';
-  $('spkSheet').innerHTML = '<h2>Play on your Sonos</h2>' +
-    (air.known ? (air.can
-      ? '<p>There is a speaker on this Wi-Fi that takes AirPlay. ' + (player.wanted ? 'Choose it and the station moves there.' : 'Start a station, then choose it.') + '</p>' + (player.wanted ? '<div class="btns"><button class="pillb fill" data-do="air">Choose a speaker</button></div>' : '')
-      : '<p>No speaker with AirPlay is answering on this Wi-Fi right now.</p>') + '<p>Some Sonos speakers do not have AirPlay. The phone app plays on those as well, in one room or all of them, with a volume for each.</p>'
-      : '<p>The free eJukebox Music phone app finds the Sonos speakers on your Wi-Fi by itself. It plays any station in one room or all of them, with a volume for each.</p><p>A web browser is not allowed to look for them, so it is the phone that does it.' + (account ? ' You are signed in: use the same account there and your favourites and recent stations are waiting.' : '') + '</p>') +
-    '<div class="btns">' + app + '</div>';
+  var s = player.station; if (!s) return;
+  var row = function (tag, icon, label, detail, on) {
+    return '<' + tag + ' class="pk"' + (on === undefined ? '' : ' aria-pressed="' + on + '"') + '>' + ico(icon) + '<span>' + esc(label) + '<small>' + esc(detail) + '</small></span>' + (on ? ico('check') : '') + '</' + tag.split(' ')[0] + '>';
+  };
+  var link = location.origin + '/listen/#' + encodeURIComponent(s.id);
+  var html = row(air.on ? 'button data-do="air"' : 'button data-close', HERE === 'computer' ? 'desktop' : HERE === 'phone' ? 'mobile' : 'tablet', 'On this ' + HERE, 'Only you hear it.', !air.on);
+  if (air.known) {
+    html += air.on ? row('button data-do="air"', 'volume-up', 'On a speaker with AirPlay', 'Change it, or come back to this ' + HERE + '.', true)
+      : !air.can ? row('button disabled', 'volume-up', 'On a speaker with AirPlay', 'None is answering on this Wi-Fi right now.')
+      : !player.wanted ? row('button disabled', 'volume-up', 'On a speaker with AirPlay', 'Press play first, then choose it here.')
+      : row('button data-do="air"', 'volume-up', 'On a speaker with AirPlay', 'Some Sonos speakers have it.', false);
+  }
+  if (HERE !== 'computer') html += row('a href="' + esc(link) + '"', 'volume-up', 'On your Sonos, with the app', s.name + ' opens in the app. Play it in one room or all of them.');
+  else html += '<div class="hand">' + qr(link) + '<div><b>On your Sonos, with your phone</b><p>Point the phone\'s camera at this code. ' + esc(s.name) + ' opens in the free eJukebox Music app, and <i>Play on Sonos</i> there puts it in one room or all of them.</p></div></div>';
+  html += '<p class="fine">A web browser is not allowed to reach the speakers on your Wi-Fi. The phone app is. <a href="/app/#get">Get the phone app</a></p>';
+  $('spkSheet').innerHTML = html;
+}
+/** A QR code as an SVG: byte mode, level M, versions 1 to 6 (up to 106 letters; a station's link has 62 at most). */
+function qr(text) {
+  var bytes = unescape(encodeURIComponent(text)).split('').map(function (c) { return c.charCodeAt(0); }), n = bytes.length, i, j, x, y;
+  // For each version: data bytes in a block, blocks, check bytes for each block.
+  var V = [[16, 1, 10], [28, 1, 16], [44, 1, 26], [32, 2, 18], [43, 2, 24], [27, 4, 16]], v = 0;
+  while (v < 6 && V[v][0] * V[v][1] < n + 2) v++;
+  if (v === 6) return '';
+  var len = V[v][0], blocks = V[v][1], ec = V[v][2], size = 21 + 4 * v;
+  var words = [64 | n >> 4], half = n & 15;
+  bytes.forEach(function (b) { words.push(half << 4 | b >> 4); half = b & 15; });
+  words.push(half << 4);
+  for (i = 0; words.length < len * blocks; i++) words.push(i % 2 ? 17 : 236);
+  // The check bytes (Reed-Solomon over GF(256)).
+  var exp = [], log = [], gen = [1];
+  for (i = 0, x = 1; i < 255; i++) { exp[i] = x; log[x] = i; x = x << 1 ^ (x > 127 ? 285 : 0); }
+  var mul = function (a, b) { return a && b ? exp[(log[a] + log[b]) % 255] : 0; };
+  for (i = 0; i < ec; i++) gen = gen.concat(0).map(function (g, k) { return g ^ (k ? mul(gen[k - 1], exp[i]) : 0); });
+  var parts = [], checks = [], all = [];
+  for (i = 0; i < blocks; i++) {
+    var part = words.slice(i * len, (i + 1) * len), r = part.slice();
+    for (j = 0; j < ec; j++) r.push(0);
+    for (j = 0; j < len; j++) if (r[j]) { var f = r[j]; gen.forEach(function (g, k) { r[j + k] ^= mul(g, f); }); }
+    parts.push(part); checks.push(r.slice(len));
+  }
+  for (i = 0; i < len; i++) parts.forEach(function (p) { all.push(p[i]); });
+  for (i = 0; i < ec; i++) checks.forEach(function (p) { all.push(p[i]); });
+  // The fixed parts: three corners, the small square, the dotted lines, and room for the format.
+  var dark = [], fixed = [];
+  for (y = 0; y < size; y++) { dark.push([]); fixed.push([]); for (x = 0; x < size; x++) { dark[y].push(x === 6 || y === 6 ? (x + y) % 2 === 0 : false); fixed[y].push(x === 6 || y === 6); } }
+  var ring = function (cx, cy, far, lit) { for (var dy = -far; dy <= far; dy++) for (var dx = -far; dx <= far; dx++) if (dark[cy + dy] && cx + dx >= 0 && cx + dx < size) { dark[cy + dy][cx + dx] = lit(Math.max(Math.abs(dx), Math.abs(dy))); fixed[cy + dy][cx + dx] = true; } };
+  [[3, 3], [size - 4, 3], [3, size - 4]].forEach(function (c) { ring(c[0], c[1], 4, function (d) { return d !== 2 && d !== 4; }); });
+  if (v) ring(size - 7, size - 7, 2, function (d) { return d !== 1; });
+  var format = function (mask) {
+    var rem = mask; for (var k = 0; k < 10; k++) rem = rem << 1 ^ (rem >> 9) * 1335;
+    var bits = (mask << 10 | rem) ^ 21522, put = function (px, py, k) { dark[py][px] = !!(bits >> k & 1); fixed[py][px] = true; };
+    for (k = 0; k < 15; k++) {
+      if (k < 8) { put(8, k < 6 ? k : k + 1, k); put(size - 1 - k, 8, k); } else { put(k === 8 ? 7 : 14 - k, 8, k); put(8, size - 15 + k, k); }
+    }
+    dark[size - 8][8] = true; fixed[size - 8][8] = true;
+  };
+  format(0);
+  var bit = 0, up = true;
+  for (x = size - 1; x > 0; x -= 2, up = !up) {
+    if (x === 6) x--;
+    for (i = 0; i < size; i++) for (j = 0; j < 2; j++) {
+      y = up ? size - 1 - i : i;
+      if (!fixed[y][x - j]) { dark[y][x - j] = !!((all[bit >> 3] || 0) >> (7 - (bit & 7)) & 1); bit++; }
+    }
+  }
+  var MASK = [function (a, b) { return (a + b) % 2; }, function (a, b) { return b % 2; }, function (a) { return a % 3; }, function (a, b) { return (a + b) % 3; },
+    function (a, b) { return ((a / 3 | 0) + (b / 2 | 0)) % 2; }, function (a, b) { return a * b % 2 + a * b % 3; }, function (a, b) { return (a * b % 2 + a * b % 3) % 2; }, function (a, b) { return ((a + b) % 2 + a * b % 3) % 2; }];
+  var turn = function (m) { for (var b = 0; b < size; b++) for (var a = 0; a < size; a++) if (!fixed[b][a] && !MASK[m](a, b)) dark[b][a] = !dark[b][a]; };
+  // The pattern with the fewest long runs and solid squares is the easiest to read.
+  var cost = function () {
+    var c = 0;
+    for (var b = 0; b < size; b++) for (var a = 0, h = 0, w = 0; a < size; a++) {
+      h = a && dark[b][a] === dark[b][a - 1] ? h + 1 : 1; w = a && dark[a][b] === dark[a - 1][b] ? w + 1 : 1;
+      c += (h === 5 ? 3 : h > 5 ? 1 : 0) + (w === 5 ? 3 : w > 5 ? 1 : 0);
+      if (a && b && dark[b][a] === dark[b][a - 1] && dark[b][a] === dark[b - 1][a] && dark[b][a] === dark[b - 1][a - 1]) c += 3;
+    }
+    return c;
+  };
+  var best = 0, least = Infinity;
+  for (i = 0; i < 8; i++) { format(i); turn(i); var c = cost(); if (c < least) { least = c; best = i; } turn(i); }
+  format(best); turn(best);
+  var path = '';
+  for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (dark[y][x]) { for (i = x; i < size && dark[y][i]; i++); path += 'M' + (x + 4) + ' ' + (y + 4) + 'h' + (i - x) + 'v1H' + (x + 4) + 'z'; x = i; }
+  return '<svg class="qr" viewBox="0 0 ' + (size + 8) + ' ' + (size + 8) + '" role="img" aria-label="QR code to open this station on your phone" shape-rendering="crispEdges"><path d="' + path + '"/></svg>';
 }
 
 // ---------------------------------------------------------------- what song is this?
@@ -1054,6 +1159,7 @@ function stopSong() { songStop = true; if (songTimer) { clearInterval(songTimer)
 
 // ---------------------------------------------------------------- favourites, hidden, ratings
 function toggleFav(s) {
+  freshen();
   var has = isFav(s.id);
   savePrefs({ favourites: has ? prefs.favourites.filter(function (x) { return x !== s.id; }) : prefs.favourites.concat([s.id]) });
   each('.main [data-heart]', function (b) { if (b.dataset.heart === s.id) b.outerHTML = heartHtml(s, 'heart'); });
@@ -1062,6 +1168,7 @@ function toggleFav(s) {
   toast(has ? 'Removed from favourites' : 'Added to favourites');
 }
 function toggleHidden(s) {
+  freshen();
   var has = prefs.hidden.indexOf(s.id) >= 0;
   savePrefs({ hidden: has ? prefs.hidden.filter(function (x) { return x !== s.id; }) : prefs.hidden.concat([s.id]) });
   refresh(); paint();
@@ -1070,6 +1177,7 @@ function toggleHidden(s) {
 function deviceTag() { var d = store.get('ejm.device', null); if (!d) { d = 'web-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6); store.set('ejm.device', d); } return d; }
 /** Tap the star you already gave, or Clear, and the rating comes off, here and on the server. */
 function rate(s, stars) {
+  freshen();
   var previous = prefs.ratings[s.id] || null;
   var n = stars === previous ? 0 : stars;
   if (ratingsDoc && ratingsDoc.stations) {
@@ -1352,7 +1460,7 @@ var DO = {
   fav: function (s) { if (s) toggleFav(s); }, share: function (s) { if (s) share(s); }, more: function (s, b) { if (s) stationMenu(s, b); },
   open: openNp, toggle: toggle, prev: function () { step(-1); }, next: function () { step(1); },
   stream: function (s, b) { pickStream(b); }, rate: function (s, b) { if (s) rate(s, Number(b.dataset.n)); },
-  air: speakers, sonos: function () { drawSonos(); $('spkDlg').showModal(); },
+  air: function () { if ($('spkDlg').open) $('spkDlg').close(); speakers(); }, sonos: function () { drawSonos(); $('spkDlg').showModal(); },
   where: pickWhere, genre: pickGenre, sort: function (s, b) { pickSort(b); }, hidden: function (s, b) { pickHidden(b); },
   near: nearMe, seen: function () { savePrefs({ seenWelcome: true }); $('hello').innerHTML = ''; },
   clear: function () { query = ''; $('q').value = ''; $('qClear').hidden = true; genre = null; savePrefs({ region: null, country: null }); refresh(['stations']); paint(); },
