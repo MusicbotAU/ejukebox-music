@@ -153,10 +153,11 @@ app:
     a:
       - >-
         No. Open ejukebox.music/app/play in any browser and it is the same
-        radio - every station, the best stream each one broadcasts, favourites,
-        ratings and the song that is playing. It keeps playing when you
-        minimise the window or turn your phone's screen off. The phone app adds
-        the record button, CarPlay and Android Auto.
+        app, laid out the same way - every station, the best stream each one
+        broadcasts, favourites, ratings and the song that is playing. It keeps
+        playing when you minimise the window or turn your phone's screen off.
+        The phone app adds the record button, CarPlay and Android Auto, and it
+        plays on the Sonos speakers on your Wi-Fi.
   - q: Is the eJukebox Music app free?
     a:
       - >-
@@ -216,5 +217,5 @@ app:
   - q: Is there an Android version?
     a:
       - >-
-        The app is built to run on both. iPhone is first, and the Android
-        version follows once the iPhone one has settled.
+        Yes. It is on Google Play as well as the App Store, free on both, and
+        it works with Android Auto in the car.

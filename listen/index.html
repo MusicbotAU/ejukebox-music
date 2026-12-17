@@ -55,7 +55,7 @@ sitemap: false
 </head>
 <body>
 <div class="wrap">
-  <a class="brand" href="https://ejukebox.music"><img src="/assets/icon.png" alt="" onerror="this.style.display='none'"><span><b>eJukebox Music</b><span>Free radio for Australia and New Zealand, in HD</span></span></a>
+  <a class="brand" href="https://ejukebox.music"><img src="/assets/icon-192.png" alt="" onerror="this.style.display='none'"><span><b>eJukebox Music</b><span>Free radio for Australia and New Zealand, in HD</span></span></a>
 
   <div class="card" id="card">
     <div id="art" class="art initials">...</div>
@@ -83,6 +83,8 @@ sitemap: false
   var CATALOG = 'https://stejukenationwide.blob.core.windows.net/music/stations.json';
   var id = decodeURIComponent((location.hash || '').replace(/^#/, '')) || new URLSearchParams(location.search).get('s') || '';
   var $ = function (i) { return document.getElementById(i); };
+  var android = /android/i.test(navigator.userAgent);
+  if (android) $('getApp').href = 'https://play.google.com/store/apps/details?id=au.com.ejukebox.music';
   var audio = $('audio'), playBtn = $('play'), status = $('status');
   var station = null, hls = null, playing = false;
 
@@ -159,7 +161,7 @@ sitemap: false
     // The catalog may override this, but the markup already carries the real
     // App Store link - stations.json has shipped appStoreUrl:null and this page
     // is a share target, so the button must work without the catalog.
-    if (c.app && c.app.appStoreUrl) $('getApp').href = c.app.appStoreUrl;
+    if (!android && c.app && c.app.appStoreUrl) $('getApp').href = c.app.appStoreUrl;
     if (!st) { $('name').textContent = 'Station not found'; $('sub').textContent = 'It may have changed. Open the app and search for it.'; playBtn.classList.add('hidden'); setStatus(''); return; }
     show(st); poll(); setInterval(poll, 20000);
   }).catch(function () { $('name').textContent = 'Could not load the station list'; setStatus(''); });
