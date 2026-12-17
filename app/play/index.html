@@ -1022,8 +1022,8 @@ function drawSonos() {
       : !player.wanted ? row('button disabled', 'volume-up', 'On a speaker with AirPlay', 'Press play first, then choose it here.')
       : row('button data-do="air"', 'volume-up', 'On a speaker with AirPlay', 'Some Sonos speakers have it.', false);
   }
-  if (HERE !== 'computer') html += row('a href="' + esc(link) + '"', 'volume-up', 'On your Sonos, with the app', s.name + ' opens in the app. Play it in one room or all of them.');
-  else html += '<div class="hand">' + qr(link) + '<div><b>On your Sonos, with your phone</b><p>Point the phone\'s camera at this code. ' + esc(s.name) + ' opens in the free eJukebox Music app, and <i>Play on Sonos</i> there puts it in one room or all of them.</p></div></div>';
+  if (HERE !== 'computer') html += row('a href="' + esc(link) + '"', 'volume-up', 'On your Sonos, with the app', 'Open ' + s.name + ' in the app, then play it in one room or all of them.');
+  else html += '<div class="hand">' + qr(link) + '<div><b>On your Sonos, with your phone</b><p>Point the phone\'s camera at this code and open ' + esc(s.name) + ' in the free eJukebox Music app. <i>Play on Sonos</i> there puts it in one room or all of them.</p></div></div>';
   html += '<p class="fine">A web browser is not allowed to reach the speakers on your Wi-Fi. The phone app is. <a href="/app/#get">Get the phone app</a></p>';
   $('spkSheet').innerHTML = html;
 }
