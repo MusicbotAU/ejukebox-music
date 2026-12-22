@@ -875,6 +875,7 @@ function openDesk() {
   if (desk) { if (desk.ctx.state !== 'running') desk.ctx.resume().catch(function () {}); return; }
   try {
     var ctx = new AudioContext({ latencyHint: 'playback' }), el = new Audio(); el.crossOrigin = 'anonymous'; el.preload = 'none';
+    el.load(); // within the tap: where a browser wants a tap for each player, this counts as its own, however late the station answers
     desk = { ctx: ctx, el: el, vol: ctx.createGain(), node: null };
     desk.ready = Promise.race([ctx.audioWorklet.addModule('/app/play/loud.js').then(function () {
       desk.node = new AudioWorkletNode(ctx, 'loud', { channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2] });
