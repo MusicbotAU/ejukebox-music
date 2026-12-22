@@ -870,9 +870,55 @@ function loaded() { return !!hls || audio.hasAttribute('src'); }
 function clearTimers() { if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; } }
 /** swap: a new address goes straight in next, which stops the old one by itself and keeps a chosen AirPlay speaker. */
 function teardown(swap) {
+  if (feed) { feed.stop(); feed = null; }
   if (hls) { try { hls.destroy(); } catch (e) {} hls = null; swap = false; }
   if (swap) return;
   try { audio.pause(); } catch (e) {} audio.removeAttribute('src'); try { audio.load(); } catch (e) {}
+}
+/**
+ * MP3 IN MICROSOFT EDGE (22 Dec 2026). Since version 159.0.4402.72 (18 Dec) Edge keeps a live MP3 stream waiting until about 1 MB
+ * of it is in: half a minute on our own streams, a minute on most, and the page had long given up by then. Chrome does not
+ * (github.com/MicrosoftEdge/WebView2Feedback/issues/5858). So there the page fetches the stream itself and hands it to the player
+ * piece by piece, which starts at once. A server that does not let a page read its stream is played the plain way, with patience.
+ */
+var feed = null, patience = 15000, SLOW_MP3 = +(/ Edg\/(\d+)/.exec(navigator.userAgent) || [])[1] >= 159;
+function isMp3(stream) { return stream.type === 'icy' && /mp3|mpeg/i.test(stream.codec); }
+function startFeed(url, bitrate, go, plain) {
+  var me = { stop: function () { me.over = true; quit.abort(); } }, quit = new AbortController(), ms = new MediaSource(), src = URL.createObjectURL(ms), sb, reader, first = [], have = 0;
+  // Dropped with sound still in hand: that plays on while the stream is asked for again. Only when it runs out does the listener see it.
+  var lost = function (why) {
+    if (me.over) return;
+    if (sb && sb.buffered.length && sb.buffered.end(sb.buffered.length - 1) - audio.currentTime > 1.5) setTimeout(function () { if (!me.over) open(); }, 1000);
+    else scheduleReconnect(why);
+  };
+  var settled = function () { return sb.updating ? new Promise(function (ok) { sb.addEventListener('updateend', ok, { once: true }); }) : Promise.resolve(); };
+  var tidy = function (keep) { if (!sb.buffered.length || audio.currentTime - sb.buffered.start(0) < keep + 30) return Promise.resolve(); sb.remove(0, audio.currentTime - keep); return settled(); };
+  var give = function (bytes) { try { sb.appendBuffer(bytes); } catch (e) { if (e.name !== 'QuotaExceededError') throw e; return tidy(5).then(function () { sb.appendBuffer(bytes); return settled(); }); } return settled().then(function () { return tidy(30); }); };
+  var next = function () {
+    return reader.read().then(function (r) {
+      if (me.over) return;
+      if (r.done) return lost('stream ended');
+      if (!first) return give(r.value).then(next);
+      first.push(r.value); have += r.value.length;                     // a second and a half in hand before the first sound
+      if (have < (bitrate || 128) * 125 * 1.5) return next();
+      var all = new Uint8Array(have), at = 0; first.forEach(function (b) { all.set(b, at); at += b.length; }); first = null;
+      return give(all).then(next);
+    });
+  };
+  var open = function () {
+    // The Range header is what a media player sends: without it StreamTheWorld hangs up after two seconds.
+    fetch(url, { signal: quit.signal, cache: 'no-store', credentials: 'omit', headers: { Range: 'bytes=0-' } }).then(function (r) {
+      if (me.over) return;
+      if (!r.ok) return lost('HTTP ' + r.status);
+      if (!/^audio\/(mpeg|mp3|x-mpeg)/i.test(r.headers.get('content-type') || '')) { if (sb) return lost('not MP3'); me.stop(); plain(); return; }
+      if (sb) sb.abort(); else { sb = ms.addSourceBuffer('audio/mpeg'); sb.mode = 'sequence'; }
+      reader = r.body.getReader();
+      return next().catch(function (e) { lost('stream: ' + (e && e.name)); });
+    }, function () { if (sb) return lost('no answer'); if (me.over) return; me.stop(); plain(); });
+  };
+  ms.addEventListener('sourceopen', function () { URL.revokeObjectURL(src); if (!me.over) open(); }, { once: true });
+  audio.src = src; go();
+  return me;
 }
 function loadHls() {
   if (window.Hls) return Promise.resolve();
@@ -887,7 +933,7 @@ function startStream(idx, reason) {
   var viaHls = stream.type === 'hls' && !nativeOnly && !!window.MediaSource;
   clearTimers();
   teardown(!viaHls);
-  player.streamIndex = idx; startedAt = Date.now(); lastProgressAt = startedAt; lastTime = -1;
+  player.streamIndex = idx; startedAt = Date.now(); lastProgressAt = startedAt; lastTime = -1; patience = 15000;
   setState(player.attempts ? 'reconnecting' : 'loading');
   applyVolume();
   var url = stream.url;
@@ -907,8 +953,8 @@ function startStream(idx, reason) {
       hls.on(Hls.Events.ERROR, function (e, d) { if (d && d.fatal) scheduleReconnect('hls ' + d.type); });
     }).catch(function () { scheduleReconnect('hls.js unavailable'); });
   } else {
-    audio.src = url;
-    go();
+    var slow = SLOW_MP3 && isMp3(stream), plain = function () { patience = slow ? 90000 : 15000; feed = null; audio.src = url; go(); };
+    if (slow && window.MediaSource && MediaSource.isTypeSupported('audio/mpeg')) feed = startFeed(url, stream.bitrate, go, plain); else plain();
   }
   paint();
 }
@@ -926,7 +972,7 @@ function tick() {
   if (!player.wanted || !player.station) return;
   var now = Date.now();
   if (player.state === 'playing' && now - lastProgressAt > 30000) scheduleReconnect('no progress');
-  else if ((player.state === 'loading' || player.state === 'buffering' || player.state === 'reconnecting') && !reconnectTimer && now - startedAt > 15000) scheduleReconnect(player.state + ' too long');
+  else if ((player.state === 'loading' || player.state === 'buffering' || player.state === 'reconnecting') && !reconnectTimer && now - startedAt > patience) scheduleReconnect(player.state + ' too long');
 }
 audio.addEventListener('playing', function () { if (!player.wanted) return; player.attempts = 0; failureSince = 0; lastProgressAt = Date.now(); setState('playing'); mediaSession(); });
 audio.addEventListener('timeupdate', function () {

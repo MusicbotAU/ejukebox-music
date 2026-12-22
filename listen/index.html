@@ -107,6 +107,30 @@ sitemap: false
 
   function setStatus(t) { status.textContent = t; }
 
+  // MP3 in Microsoft Edge since version 159 (18 Dec 2026): it keeps a live stream waiting until 1 MB of it is in, so the page
+  // fetches the stream itself and hands it over in pieces. The why and the how: startFeed in app/play/index.html.
+  var quit = null, slowMp3 = +(/ Edg\/(\d+)/.exec(navigator.userAgent) || [])[1] >= 159 && !!window.MediaSource && MediaSource.isTypeSupported('audio/mpeg');
+  function feedMp3(url, plain) {
+    var ms = new MediaSource(), src = URL.createObjectURL(ms), me = quit = new AbortController();
+    ms.addEventListener('sourceopen', function () {
+      URL.revokeObjectURL(src);
+      fetch(url, { signal: me.signal, cache: 'no-store', credentials: 'omit', headers: { Range: 'bytes=0-' } }).then(function (r) {
+        if (!r.ok || !/^audio\/(mpeg|mp3|x-mpeg)/i.test(r.headers.get('content-type') || '')) throw new Error('not an MP3 stream');
+        var sb = ms.addSourceBuffer('audio/mpeg'), reader = r.body.getReader(); sb.mode = 'sequence';
+        var settled = function () { return new Promise(function (ok) { sb.addEventListener('updateend', ok, { once: true }); }); };
+        var next = function () {
+          return reader.read().then(function (x) {
+            if (x.done) throw new Error('ended');
+            sb.appendBuffer(x.value);
+            return settled().then(function () { if (audio.currentTime - sb.buffered.start(0) < 60) return; sb.remove(0, audio.currentTime - 30); return settled(); }).then(next);
+          });
+        };
+        next().catch(function () { if (!me.signal.aborted) { stop(); setStatus('The stream stopped - tap play again'); } });
+      }).catch(function () { if (!me.signal.aborted) { quit = null; plain(); } });
+    }, { once: true });
+    audio.src = src;
+  }
+
   function start() {
     if (!station) return;
     var s = station.streams[0];
@@ -123,11 +147,12 @@ sitemap: false
       };
       if (window.Hls) run(); else { var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.15/hls.min.js'; sc.onload = run; document.head.appendChild(sc); }
     } else {
-      audio.src = s.url;
-      audio.play().catch(function () { setStatus('Tap play again'); });
+      var go = function () { audio.play().catch(function (e) { if (!e || e.name !== 'AbortError') setStatus('Tap play again'); }); };
+      var plain = function () { audio.src = s.url; go(); };
+      if (slowMp3 && /mp3|mpeg/i.test(s.codec)) { feedMp3(s.url, plain); go(); } else plain();
     }
   }
-  function stop() { audio.pause(); if (hls) { hls.destroy(); hls = null; } audio.removeAttribute('src'); audio.load(); }
+  function stop() { audio.pause(); if (quit) { quit.abort(); quit = null; } if (hls) { hls.destroy(); hls = null; } audio.removeAttribute('src'); audio.load(); }
 
   audio.addEventListener('playing', function () { playing = true; playBtn.innerHTML = '&#10074;&#10074;'; setStatus('Live' + (station && station.quality ? ' · ' + station.quality : '')); });
   audio.addEventListener('pause', function () { playing = false; playBtn.innerHTML = '&#9654;'; });
