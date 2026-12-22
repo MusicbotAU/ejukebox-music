@@ -861,8 +861,35 @@ var player = { station: null, streamIndex: 0, state: 'idle', wanted: false, atte
 var reconnectTimer = null, watchdog = null, startedAt = 0, lastProgressAt = 0, lastTime = -1, failureSince = 0;
 var streamChoices = store.get('ejm.streams', {});
 function setState(s) { if (player.state === s) return; player.state = s; paint(); }
-function gainFor(s) { var db = typeof s.gainDb === 'number' ? s.gainDb : -6; db = Math.max(-15, Math.min(0, db)); return Math.pow(10, db / 20); }
-function applyVolume() { var s = player.station; audio.volume = Math.max(0, Math.min(1, (s ? gainFor(s) : 1) * (player.userVol / 100))); }
+/**
+ * LOUD AND EVEN (Marc, 22 Dec 2026: every station as loud as our own streams). In Chrome, Edge and Firefox on a computer the sound goes
+ * through loud.js, the levelling of the phone apps: quiet stations up, loud ones down, a limiter so that nothing distorts. That takes a
+ * second audio element, because a browser gives a page silence for a station whose server does not let pages have its sound (about one
+ * in twenty): those play the plain way, which can only turn down. So do Safari (AirPlay needs it), phones, and every browser on an
+ * iPad, which is Safari inside and gives a page silence for live streams.
+ */
+var plainAudio = audio, desk = null, closed = {}; // closed: addresses a page may not read
+var DESK = !!window.AudioContext && !!window.AudioWorkletNode && (navigator.userAgentData ? !navigator.userAgentData.mobile : /firefox\/\d/i.test(navigator.userAgent)) && !/android|iphone|ipad|mobile/i.test(navigator.userAgent);
+function openDesk() {
+  if (!DESK) return;
+  if (desk) { if (desk.ctx.state !== 'running') desk.ctx.resume().catch(function () {}); return; }
+  try {
+    var ctx = new AudioContext({ latencyHint: 'playback' }), el = new Audio(); el.crossOrigin = 'anonymous'; el.preload = 'none';
+    desk = { ctx: ctx, el: el, vol: ctx.createGain(), node: null };
+    desk.ready = Promise.race([ctx.audioWorklet.addModule('/app/play/loud.js').then(function () {
+      desk.node = new AudioWorkletNode(ctx, 'loud', { channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2] });
+      desk.node.onprocessorerror = function () { DESK = false; if (audio === el && player.wanted) startStream(player.streamIndex, 'desk'); };
+      ctx.createMediaElementSource(el).connect(desk.node).connect(desk.vol).connect(ctx.destination);
+    }), new Promise(function (ok, no) { setTimeout(no, 4000); })]).catch(function () { DESK = false; });
+    wire(el);
+  } catch (e) { DESK = false; }
+}
+function gainFor(s) { var db = DESK && typeof s.loudness === 'number' ? -9 - s.loudness : typeof s.gainDb === 'number' ? s.gainDb : -6; db = Math.max(-15, Math.min(0, db)); return Math.pow(10, db / 20); }
+function applyVolume() {
+  var s = player.station, mine = player.userVol / 100;
+  if (desk && audio === desk.el) { audio.volume = 1; desk.vol.gain.setTargetAtTime(mine, desk.ctx.currentTime, .02); return; }
+  audio.volume = Math.max(0, Math.min(1, (s ? gainFor(s) : 1) * mine));
+}
 function preferredIndex(s) { var url = streamChoices[s.id]; if (!url) return 0; for (var i = 0; i < s.streams.length; i++) if (s.streams[i].url === url) return i; return 0; }
 function nextIndex() { var s = player.station, n = s.streams.length; if (n <= 1) return 0; if (barred[s.streams[0].url]) return player.streamIndex; return Math.floor(player.attempts / 3) % n === 0 ? 0 : (player.streamIndex + (player.attempts % 3 === 0 ? 1 : 0)) % n; }
 /** Something is in the audio element. Taking a station out of it is not the broadcaster failing, nor the phone pausing us. */
@@ -890,7 +917,7 @@ function teardown(swap) {
  */
 var feed = null, patience = 15000, SLOW_MP3 = +(/ Edg\/(\d+)/.exec(navigator.userAgent) || [])[1] >= 159;
 function isMp3(stream) { return stream.type === 'icy' && /mp3|mpeg/i.test(stream.codec); }
-function startFeed(url, bitrate, go, plain) {
+function startFeed(url, bitrate, go, refused) {
   var me = { stop: function () { me.over = true; quit.abort(); } }, quit = new AbortController(), ms = new MediaSource(), src = URL.createObjectURL(ms), sb, reader, first = [], have = 0;
   // Dropped with sound still in hand: that plays on while the stream is asked for again. Only when it runs out does the listener see it.
   var lost = function (why) {
@@ -917,11 +944,11 @@ function startFeed(url, bitrate, go, plain) {
     fetch(url, { signal: quit.signal, cache: 'no-store', credentials: 'omit', headers: { Range: 'bytes=0-' } }).then(function (r) {
       if (me.over) return;
       if (!r.ok) return lost('HTTP ' + r.status);
-      if (!/^audio\/(mpeg|mp3|x-mpeg)/i.test(r.headers.get('content-type') || '')) { if (sb) return lost('not MP3'); me.stop(); plain(); return; }
+      if (!/^audio\/(mpeg|mp3|x-mpeg)/i.test(r.headers.get('content-type') || '')) { if (sb) return lost('not MP3'); me.stop(); refused(); return; }
       if (sb) sb.abort(); else { sb = ms.addSourceBuffer('audio/mpeg'); sb.mode = 'sequence'; }
       reader = r.body.getReader();
       return next().catch(function (e) { lost('stream: ' + (e && e.name)); });
-    }, function () { if (sb) return lost('no answer'); if (me.over) return; me.stop(); plain(); });
+    }, function () { if (sb) return lost('no answer'); if (me.over) return; me.stop(); refused(); });
   };
   ms.addEventListener('sourceopen', function () { URL.revokeObjectURL(src); if (!me.over) open(); }, { once: true });
   audio.src = src; go();
@@ -936,10 +963,14 @@ function loadHls() {
 function startStream(idx, reason) {
   var s = player.station, stream = s.streams[idx];
   if (!stream) { setState('error'); return; }
+  if (DESK && desk && !desk.node) { startedAt = Date.now(); setState('loading'); desk.ready.then(function () { if (player.wanted && player.station === s) startStream(idx, reason); }); return; }
   var nativeOnly = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent) && !!audio.canPlayType('application/vnd.apple.mpegurl');
   var viaHls = stream.type === 'hls' && !nativeOnly && !!window.MediaSource;
+  var loud = DESK && !!desk && !closed[stream.url], el = loud ? desk.el : plainAudio;
   clearTimers();
-  teardown(!viaHls);
+  teardown(!viaHls && el === audio);
+  audio = el;
+  if (loud) desk.node.port.postMessage({ lufs: typeof s.loudness === 'number' ? s.loudness : null, measured: !s.loudnessEstimated, calm: (s.genres || []).indexOf('classical') >= 0 });
   player.streamIndex = idx; startedAt = Date.now(); lastProgressAt = startedAt; lastTime = -1; patience = 15000;
   setState(player.attempts ? 'reconnecting' : 'loading');
   applyVolume();
@@ -972,8 +1003,10 @@ function startStream(idx, reason) {
       });
     }).catch(function () { scheduleReconnect('hls.js unavailable'); });
   } else {
-    var slow = SLOW_MP3 && isMp3(stream), plain = function () { patience = slow ? 25000 + 8.4e6 / (stream.bitrate || 128) : 15000; feed = null; audio.src = url; go(); paint(); };
-    if (slow && window.MediaSource && MediaSource.isTypeSupported('audio/mpeg')) feed = startFeed(url, stream.bitrate, go, plain); else plain();
+    var slow = SLOW_MP3 && isMp3(stream);
+    if (slow && !closed[stream.url] && window.MediaSource && MediaSource.isTypeSupported('audio/mpeg')) {
+      feed = startFeed(url, stream.bitrate, go, function () { closed[stream.url] = true; startStream(idx, 'not for web pages'); });
+    } else { patience = slow ? 25000 + 8.4e6 / (stream.bitrate || 128) : 15000; audio.src = url; go(); }
   }
   paint();
 }
@@ -990,21 +1023,39 @@ function scheduleReconnect(why) {
 function tick() {
   if (!player.wanted || !player.station) return;
   var now = Date.now();
+  // The desk stood still (the sound card went away, the computer slept): wake it, and if it stays down, play the plain way.
+  if (desk && audio === desk.el && player.state === 'playing') {
+    var at = desk.ctx.currentTime, moving = desk.ctx.state === 'running' && at !== desk.at;
+    desk.at = at; desk.down = moving ? 0 : (desk.down || 0) + 1;
+    if (desk.down > 2) { DESK = false; startStream(player.streamIndex, 'desk'); return; }
+    if (desk.down) desk.ctx.resume().catch(function () {});
+  }
   if (player.state === 'playing' && now - lastProgressAt > 30000) scheduleReconnect('no progress');
   else if ((player.state === 'loading' || player.state === 'buffering' || player.state === 'reconnecting') && !reconnectTimer && now - startedAt > patience) scheduleReconnect(player.state + ' too long');
 }
-audio.addEventListener('playing', function () { if (!player.wanted) return; player.attempts = 0; failureSince = 0; lastProgressAt = Date.now(); setState('playing'); mediaSession(); });
-audio.addEventListener('timeupdate', function () {
-  if (audio.currentTime === lastTime) return;
-  lastTime = audio.currentTime; if (audio.paused) return;
-  lastProgressAt = Date.now();
-  if (player.wanted && player.state === 'buffering' && audio.readyState > 2) setState('playing'); // it never really stopped
-});
-audio.addEventListener('waiting', function () { if (player.state === 'playing') setState('buffering'); });
-audio.addEventListener('stalled', function () { if (player.state === 'playing' && audio.readyState < 3) setState('buffering'); });
-audio.addEventListener('ended', function () { if (player.wanted) scheduleReconnect('ended'); });
-audio.addEventListener('error', function () { if (player.wanted && loaded()) scheduleReconnect('error'); });
-audio.addEventListener('pause', function () { if (player.wanted && player.state === 'playing' && !audio.ended && loaded()) { /* the OS paused us (call, earbuds out): treat as the listener's pause */ player.wanted = false; stopSong(); setState('paused'); mediaSession(); } });
+/** Both elements are listened to; only the one in use counts. */
+function wire(el) {
+  var on = function (type, f) { el.addEventListener(type, function (e) { if (el === audio) f(e); }); };
+  on('playing', function () { if (!player.wanted) return; player.attempts = 0; failureSince = 0; lastProgressAt = Date.now(); setState('playing'); mediaSession(); });
+  on('timeupdate', function () {
+    if (audio.currentTime === lastTime) return;
+    lastTime = audio.currentTime; if (audio.paused) return;
+    lastProgressAt = Date.now();
+    if (player.wanted && player.state === 'buffering' && audio.readyState > 2) setState('playing'); // it never really stopped
+  });
+  on('waiting', function () { if (player.state === 'playing') setState('buffering'); });
+  on('stalled', function () { if (player.state === 'playing' && audio.readyState < 3) setState('buffering'); });
+  on('ended', function () { if (player.wanted) scheduleReconnect('ended'); });
+  on('error', function () {
+    if (!player.wanted || !loaded()) return;
+    var x = player.station.streams[player.streamIndex];
+    if (desk && el === desk.el && !hls && !feed && !closed[x.url] && player.state !== 'playing') { closed[x.url] = true; startStream(player.streamIndex, 'plain'); return; } // the server says no to pages
+    if (el === plainAudio) delete closed[x.url];                                                          // nor this way: it was the line, not the server
+    scheduleReconnect('error');
+  });
+  on('pause', function () { if (player.wanted && player.state === 'playing' && !audio.ended && loaded()) { /* the OS paused us (call, earbuds out): treat as the listener's pause */ player.wanted = false; stopSong(); setState('paused'); mediaSession(); } });
+}
+wire(audio);
 /** how: the tab it was picked on, 'skip' for next / previous, 'again' for the play button on the station already here. */
 function play(s, how) {
   if (!s) return;
@@ -1017,6 +1068,7 @@ function play(s, how) {
   var patch = { lastStationId: s.id, seenWelcome: true };
   if (picked || (how === 'skip' && !(listInPlay() === 'recent' && recentList().length))) patch.recent = withRecent(prefs.recent, s.id);
   savePrefs(patch);
+  openDesk();
   startStream(preferredIndex(s), 'user');
   if (!watchdog) watchdog = setInterval(tick, 3000);
   startSong(s);
@@ -1025,7 +1077,7 @@ function play(s, how) {
   paint(); mediaSession();
   loadRatings();
 }
-function stop() { player.wanted = false; clearTimers(); teardown(); stopSong(); setState('paused'); paint(); mediaSession(); }
+function stop() { player.wanted = false; clearTimers(); teardown(); if (desk) desk.ctx.suspend().catch(function () {}); stopSong(); setState('paused'); paint(); mediaSession(); }
 function toggle() { if (player.wanted) stop(); else if (player.station) play(player.station, player.linked ? 'stations' : 'again'); }
 function step(dir) {
   var list = queue(); if (!list.length) return;
