@@ -151,7 +151,7 @@ h1,h2,h3,p{margin:0}
 .ftr div{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px}
 .ftr .dim{color:var(--faint)}
 .keys{display:none}
-.ftr a,.ftr button{font-size:14px;font-weight:500;color:var(--accent);text-decoration:none;padding:6px 0}
+.ftr a,.ftr button:not(.pillb){font-size:14px;font-weight:500;color:var(--accent);text-decoration:none;padding:6px 0}
 
 /* search, Where, Genre */
 .find{display:grid;gap:10px;grid-template-columns:1fr 1fr;padding:6px var(--pad) 0}
@@ -499,7 +499,7 @@ var store = {
 };
 
 // ---------------------------------------------------------------- prefs (same shape as the app)
-var DEFAULTS = { favourites: [], lastStationId: null, region: null, country: 'AU', seenWelcome: false, favsOnly: false, collapsed: [], hidden: [], sort: 'recommended', ratings: {}, recent: [], updatedAt: 0 };
+var DEFAULTS = { favourites: [], lastStationId: null, region: null, country: 'AU', seenWelcome: false, favsOnly: false, collapsed: [], hidden: [], sort: 'recommended', ratings: {}, recent: [], updatedAt: 0, nearMe: false }; // nearMe is this browser's own: it is not sent to the account
 // As many as the phone app keeps. A shorter list here would trim the phone's when the two sync.
 var RECENT_MAX = 24;
 var prefs = normalise(store.get('ejm.prefs', null) || {});
@@ -530,7 +530,13 @@ function withRecent(list, id) { return [id].concat((list || []).filter(function 
 
 // ---------------------------------------------------------------- catalog
 var catalog = null, byId = {}, ratingsDoc = null, ratingsText = '', ratingsAt = 0;
-function indexCatalog(c) { catalog = c; byId = {}; c.stations.forEach(function (s) { byId[s.id] = s; }); }
+/** `unsecured`: stations with nothing but a plain http address, which a web page may not play and the phone app may. They are in none
+ *  of the lists here, but a link to one, or a favourite made on the phone, is known by name and says where it plays. */
+function indexCatalog(c) {
+  catalog = c; byId = {};
+  (c.unsecured || []).forEach(function (s) { s.appOnly = true; byId[s.id] = s; });
+  c.stations.forEach(function (s) { byId[s.id] = s; });
+}
 function loadCatalog() {
   var cached = store.get('ejm.catalog', null);
   if (cached && cached.stations && cached.stations.length) { indexCatalog(cached); open(); }
@@ -560,9 +566,11 @@ function regionOf(code) { return catalog && catalog.regions.filter(function (x) 
 function regionName(code) { var r = regionOf(code); return r ? r.short : code; }
 function regionLong(code) { var r = regionOf(code); return r ? r.name : code; }
 function genreName(id) { var g = catalog && catalog.genres.filter(function (x) { return x.id === id; })[0]; return g ? g.name : id; }
-function subtitle(s) {
+/** `place` = what a near list says instead of the station's own town ("Coffs Harbour, 65 km"). */
+function subtitle(s, place) {
   var parts = [];
-  if (s.venueFeed) parts.push('eJukebox venue');
+  if (place) parts.push(place);
+  else if (s.venueFeed) parts.push('eJukebox venue');
   else if (s.city) parts.push(s.city);
   else if (/-NAT$/.test(s.region)) parts.push(s.country === 'AU' ? 'Australia-wide' : 'NZ-wide');
   else parts.push(regionName(s.region));
@@ -580,6 +588,15 @@ function matches(s, q) {
   if (!words.length) return true;
   var hay = [s.name, s.city, s.tagline, s.frequency, regionName(s.region), s.network].concat(s.genres.map(genreName)).filter(Boolean).join(' ').toLowerCase();
   return words.every(function (w) { return hay.indexOf(w) >= 0; });
+}
+/* What a search found, with the stations that are CALLED that first, else in the order they came in (nameFirst in the app's catalog.ts):
+   "Triple U" found forty, Triple U the last but one, and JOY came after twelve that say "enjoy". */
+function nameFirst(found, q) {
+  var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return found.map(function (s, i) {
+    var name = ' ' + s.name.toLowerCase();
+    return { s: s, i: i, n: name === ' ' + words.join(' ') ? 0 : words.every(function (w) { return name.indexOf(' ' + w) >= 0; }) ? 1 : words.every(function (w) { return name.indexOf(w) >= 0; }) ? 2 : 3 };
+  }).sort(function (a, b) { return a.n - b.n || a.i - b.i; }).map(function (x) { return x.s; });
 }
 function colourFor(s) {
   if (s.colour && /^#[0-9a-f]{6}$/i.test(s.colour)) return s.colour;
@@ -612,7 +629,7 @@ function venueGroups(list) {
   return out;
 }
 function sections() {
-  var h = shownSet(), q = query.trim(), country = prefs.country, region = prefs.region;
+  var h = shownSet(), q = query.trim(), near = nearNow(), country = near ? near.country : prefs.country, region = near ? null : prefs.region;
   var list = catalog.stations.filter(function (s) {
     if (s.venueFeed || h[s.id]) return false; // venues have their own tab, and are cards below while searching
     if (country && s.country !== country) return false;
@@ -621,16 +638,24 @@ function sections() {
     return matches(s, q);
   });
   var out = [], featured = list.filter(function (s) { return s.featured; }), rest = list.filter(function (s) { return !s.featured; });
+  var words = {};
+  if (near) { // a search goes through the whole country: the closest first, then what is heard everywhere and has no place of its own
+    var close = byDistance(rest, near), placed = {};
+    close.forEach(function (n) { placed[n.s.id] = 1; words[n.s.id] = placeText(n); });
+    rest = (q ? close : closeBy(close)).map(function (n) { return n.s; }).concat(q ? rest.filter(function (s) { return !placed[s.id]; }) : []);
+  }
   if (prefs.sort === 'rated') rest.sort(function (a, b) { var ra = summary(a.id), rb = summary(b.id); var sa = ra && ra.count ? ra.avg : -1, sb = rb && rb.count ? rb.avg : -1; return sb - sa || ((rb ? rb.count : 0) - (ra ? ra.count : 0)); });
   else if (prefs.sort === 'name') rest.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }); });
+  else if (q) rest = nameFirst(rest, q);
   if (featured.length) out.push({ key: 'featured', title: 'eJukebox', data: featured });
   if (q) {
     var ql = q.toLowerCase();
     var found = venueGroups(venues()).filter(function (g) { return g.name.toLowerCase().indexOf(ql) >= 0 || g.zones.some(function (z) { return matches(z, q); }); });
     if (found.length) out.push({ key: 'venues', title: 'Live from eJukebox venues', groups: found });
   }
-  var scope = region ? regionLong(region) : country === 'AU' ? 'All of Australia' : country === 'NZ' ? 'All of New Zealand' : 'Australia and New Zealand';
-  if (rest.length) out.push({ key: 'all', title: genre ? scope + ' · ' + genreName(genre) : scope, data: rest });
+  if (finding() && !q) { out.push({ key: 'finding', title: 'Finding the stations near you', data: [] }); return out; }
+  var scope = near && !q ? nearTitle(near) : region ? regionLong(region) : country === 'AU' ? 'All of Australia' : country === 'NZ' ? 'All of New Zealand' : 'Australia and New Zealand';
+  if (rest.length) out.push({ key: 'all', title: genre ? scope + ' · ' + genreName(genre) : scope, data: rest, places: words });
   return out;
 }
 function zonesOf(groups) { return groups.reduce(function (all, g) { return all.concat(g.zones); }, []); }
@@ -660,15 +685,15 @@ function isCur(s) { return !!player.station && player.station.id === s.id; }
 function stateCls(cur) { return cur ? (player.state === 'playing' ? ' cur playing' : ' cur') : ''; }
 function rateHtml(id) { var r = summary(id); return r && r.count ? '<span class="rate" aria-label="' + r.avg.toFixed(1) + ' out of 5">' + ico('star') + r.avg.toFixed(1) + '</span>' : ''; }
 function heartHtml(s, cls) { var on = isFav(s.id); return '<button class="' + cls + (on ? ' on' : '') + '" data-do="fav" data-heart="' + esc(s.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove ' + esc(s.name) + ' from favourites' : 'Add ' + esc(s.name) + ' to favourites') + '">' + ico(on ? 'heart' : 'heart-o') + '</button>'; }
-function rowHtml(s, grip) {
+function rowHtml(s, grip, place) {
   var t = tagline(s);
   return '<div class="row' + stateCls(isCur(s)) + '" role="listitem" data-id="' + esc(s.id) + '"><button class="hit" data-do="play" aria-label="Play ' + esc(s.name) + '"></button>' +
     '<span class="lw">' + logoHtml(s) + EQ + '</span>' +
-    '<span class="words"><span class="nm">' + esc(s.name) + '</span><span class="meta">' + (s.hd ? '<span class="hd">HD</span>' : '') + rateHtml(s.id) + '<span class="small">' + esc(subtitle(s)) + '</span></span>' +
+    '<span class="words"><span class="nm">' + esc(s.name) + '</span><span class="meta">' + (s.hd ? '<span class="hd">HD</span>' : '') + rateHtml(s.id) + '<span class="small">' + esc(subtitle(s, place)) + '</span></span>' +
     (t ? '<span class="tl' + (t.length > 60 ? ' long' : '') + '">' + esc(t) + '</span>' : '') + '</span>' + heartHtml(s, 'heart') +
     (grip ? '<button class="grip" aria-label="Move ' + esc(s.name) + '. Drag, or use the up and down arrow keys">' + ico('bars') + '</button>' : '') + '</div>';
 }
-function rowsHtml(list, grip) { return '<div class="rows" role="list">' + list.map(function (s) { return rowHtml(s, grip); }).join('') + '</div>'; }
+function rowsHtml(list, grip, places) { return '<div class="rows" role="list">' + list.map(function (s) { return rowHtml(s, grip, places && places[s.id]); }).join('') + '</div>'; }
 function cardHtml(g) {
   var many = g.zones.length > 1, first = g.zones[0];
   return '<div class="card' + stateCls(g.zones.some(isCur)) + '" role="listitem"><button class="hit" data-do="play" data-id="' + esc(first.id) + '" aria-label="Play ' + esc(g.name) + (many ? ', zone 1' : '') + '"></button>' +
@@ -681,8 +706,9 @@ function headHtml(title, right) { return '<div class="sech"><h2>' + esc(title) +
 function noteHtml(t) { return '<span class="tiny">' + esc(t) + '</span>'; }
 function emptyHtml(t) { return '<p class="small empty">' + t + '</p>'; }
 var SORTS = [['recommended', 'Recommended'], ['rated', 'Top rated'], ['name', 'A to Z']];
-function sortWord() { return SORTS.filter(function (x) { return x[0] === prefs.sort; })[0][1]; }
-function whereWord() { return prefs.region ? regionLong(prefs.region) : prefs.country === 'AU' ? 'Australia' : prefs.country === 'NZ' ? 'New Zealand' : 'Everywhere'; }
+function sortName(x) { return x[0] === 'recommended' && nearNow() ? 'Closest first' : x[1]; }
+function sortWord() { return sortName(SORTS.filter(function (x) { return x[0] === prefs.sort; })[0]); }
+function whereWord() { return nearNow() ? nearTitle(nearNow()) : finding() ? 'Near me' : prefs.region ? regionLong(prefs.region) : prefs.country === 'AU' ? 'Australia' : prefs.country === 'NZ' ? 'New Zealand' : 'Everywhere'; }
 var DRAW = {
   recent: function () {
     var l = recentList();
@@ -700,15 +726,15 @@ var DRAW = {
   },
   stations: function () {
     $('q').placeholder = 'Search ' + catalog.stats.stations + ' stations';
-    $('whereVal').textContent = whereWord(); $('whereBtn').classList.toggle('on', !!prefs.region);
+    $('whereVal').textContent = whereWord(); $('whereBtn').classList.toggle('on', prefs.nearMe || !!prefs.region);
     $('genreVal').textContent = genre ? genreName(genre) : 'Any genre'; $('genreBtn').classList.toggle('on', !!genre);
     $('hello').innerHTML = prefs.seenWelcome || prefs.recent.length || prefs.favourites.length ? '' :
       '<div class="nudge"><span class="small">Every station in Australia and New Zealand, free. Pick one and it keeps playing when you switch tabs or turn the screen off. <button class="inl" data-do="near">Find the ones near me</button></span><button class="x" data-do="seen" aria-label="Close this note">' + ico('times') + '</button></div>';
     var secs = sections(), n = prefs.hidden.filter(function (id) { return byId[id]; }).length;
     $('lists').innerHTML = (secs.length ? secs.map(function (sec) {
-      return headHtml(sec.title, sec.key === 'all' ? '<button class="sortb" data-do="sort" aria-haspopup="dialog" aria-label="Sorted by ' + sortWord() + '. Change">' + sortWord() + ico('chevron-down') + '</button>' : '') + (sec.groups ? cardsHtml(sec.groups) : rowsHtml(sec.data));
+      return headHtml(sec.title, sec.key === 'all' ? '<button class="sortb" data-do="sort" aria-haspopup="dialog" aria-label="Sorted by ' + sortWord() + '. Change">' + sortWord() + ico('chevron-down') + '</button>' : '') + (sec.groups ? cardsHtml(sec.groups) : rowsHtml(sec.data, false, sec.places));
     }).join('') : '<div class="emptyb"><p class="small">Nothing matches.</p><button class="pillb" data-do="clear">Clear filters</button></div>') +
-      '<div class="ftr"><p class="small">Streams belong to their broadcasters. eJukebox Music just brings them together.</p><div><a href="/">ejukebox.music</a><a href="/app/privacy/">Privacy policy</a></div>' +
+      '<div class="ftr">' + (nearNow() && !query.trim() ? '<button class="pillb" data-do="state">Show all of ' + esc(regionLong(nearNow().region)) + '</button>' : '') + '<p class="small">Streams belong to their broadcasters. eJukebox Music just brings them together.</p><div><a href="/">ejukebox.music</a><a href="/app/privacy/">Privacy policy</a></div>' +
       (n ? '<button data-do="hidden" class="dim">' + n + ' hidden station' + (n === 1 ? '' : 's') + ' · Show</button>' : '') +
       '<p class="small keys">Space plays and stops, the left and right arrows change station, / searches.</p></div>';
   }
@@ -730,7 +756,7 @@ function counts() {
 function showTab(t) {
   if (t === tab) { window.scrollTo({ top: 0, behavior: isStill.matches ? 'auto' : 'smooth' }); return; }
   if (tab) places[tab] = window.scrollY;
-  tab = t;
+  tab = t; if (t === 'stations') keepUp();
   TABS.forEach(function (k) { $('t-' + k).hidden = k !== t; $('b-' + k).setAttribute('aria-current', k === t ? 'page' : 'false'); });
   if (stale[t] !== false) draw(t);
   window.scrollTo(0, places[t] || 0);
@@ -964,6 +990,7 @@ function loadHls() {
 function startStream(idx, reason) {
   var s = player.station, stream = s.streams[idx];
   if (!stream) { setState('error'); return; }
+  if (s.appOnly) { s.streams.forEach(function (x) { barred[x.url] = true; }); player.wanted = false; clearTimers(); teardown(); setState('error'); paint(); return; }
   if (DESK && desk && !desk.node) { startedAt = Date.now(); setState('loading'); desk.ready.then(function () { if (player.wanted && player.station === s) startStream(idx, reason); }); return; }
   var nativeOnly = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent) && !!audio.canPlayType('application/vnd.apple.mpegurl');
   var viaHls = stream.type === 'hls' && !nativeOnly && !!window.MediaSource;
@@ -1384,23 +1411,71 @@ function renderAcct() {
       '<p>We keep your name and email so the sign-in works, nothing else. <a href="/app/privacy/">The app privacy policy</a>.</p>';
 }
 
-// ---------------------------------------------------------------- near me
+// ---------------------------------------------------------------- near me: the closest stations first, by the app's rules (its near.ts)
+// The station list says in which towns each station is heard and where those are, so it is worked out here in the browser.
+// Where you are stays in this page's memory: it is never saved and never sent anywhere. Saved: that Near me was chosen, and the state.
+var here = null, hereAt = 0, looking = false, noPlace = false;
+var STEP_KM = 30;   // distances count in steps of this many km; inside a step the list keeps its usual order
+var NEAR_KM = 120;  // a radio station is not much use beyond this
+var AT_LEAST = 15;  // and in empty country the list is never shorter than this
+var FAR_KM = 800;   // farther than this from every town we know is no longer Australia or New Zealand
+function nearNow() { return prefs.nearMe ? here : null; }
+function finding() { return prefs.nearMe && !here && !noPlace; }
+function nearTitle(h) { return h.town ? 'Near ' + h.town : 'Near you'; }
+function kmBetween(aLat, aLon, bLat, bLon) {
+  var R = Math.PI / 180, x = Math.sin((bLat - aLat) * R / 2), y = Math.sin((bLon - aLon) * R / 2);
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(x * x + Math.cos(aLat * R) * Math.cos(bLat * R) * y * y)));
+}
+/** The closest of these places: [name, lat, lon, more points], or with the state behind the name (first = 2). A wide city has several points. */
+function closest(list, first, lat, lon) {
+  var best = null, km = Infinity;
+  (list || []).forEach(function (p) { for (var i = first; i + 1 < p.length; i += 2) { var d = kmBetween(lat, lon, p[i], p[i + 1]); if (d < km) { km = d; best = p; } } });
+  return best && { place: best, town: best[0], km: km };
+}
+/** Every station that has a place, closest first. What is heard everywhere, or only on the internet, is near nobody. */
+function byDistance(list, h) {
+  var out = [];
+  list.forEach(function (s) { var c = closest(s.at, 1, h.lat, h.lon); if (c) out.push({ s: s, km: c.km, town: c.town }); });
+  return out.sort(function (a, b) { return Math.floor(a.km / STEP_KM) - Math.floor(b.km / STEP_KM) || a.s.rank - b.s.rank; });
+}
+function closeBy(all) { return all.slice(0, Math.max(AT_LEAST, all.filter(function (n) { return n.km <= NEAR_KM; }).length)); }
+function placeText(n) { var round = n.km < 100 ? 5 : 10; return n.km < 20 ? n.town : n.town + ', ' + Math.round(n.km / round) * round + ' km'; }
+/** One look. `done` hears 'ok', 'outside' (not in Australia or New Zealand), 'denied' or 'nofix'. */
+function look(done) {
+  looking = true;
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    looking = false;
+    var lat = pos.coords.latitude, lon = pos.coords.longitude, c = closest(catalog && catalog.towns, 2, lat, lon);
+    if (!c) { done('nofix'); return; }
+    if (c.km > FAR_KM) { here = null; done('outside'); return; }
+    hereAt = Date.now(); noPlace = false;
+    if (!here || kmBetween(here.lat, here.lon, lat, lon) >= 2) here = { lat: lat, lon: lon, town: c.km <= 60 ? c.town : null, region: c.place[1], country: c.place[1].slice(0, 2) };
+    done('ok');
+  }, function (e) { looking = false; if (e && e.code === 1) here = null; done(e && e.code === 1 ? 'denied' : 'nofix'); }, { timeout: 12000, maximumAge: 180000 });
+}
 function nearMe() {
   if (!navigator.geolocation) { toast('This browser cannot tell where you are. Pick a state under Where.'); return; }
   var busy = function (on) { locating = on; $('whereIco').style.display = on ? 'none' : ''; $('whereSpin').hidden = !on; };
   busy(true);
-  navigator.geolocation.getCurrentPosition(function (pos) {
-    fetchJson('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=8&lat=' + pos.coords.latitude + '&lon=' + pos.coords.longitude).then(function (d) {
-      busy(false);
-      if (!d) { toast('Could not work out where you are. Pick a state under Where.'); return; }
-      var a = d.address || {}; var cc = (a.country_code || '').toUpperCase(); var region = null, country = null;
-      if (cc === 'AU') { country = 'AU'; var AU = { 'new south wales': 'AU-NSW', victoria: 'AU-VIC', queensland: 'AU-QLD', 'western australia': 'AU-WA', 'south australia': 'AU-SA', tasmania: 'AU-TAS', 'australian capital territory': 'AU-ACT', 'northern territory': 'AU-NT' }; region = AU[(a.state || a.territory || '').toLowerCase()] || 'AU-NAT'; }
-      else if (cc === 'NZ') { country = 'NZ'; var hay = [a.state, a.region, a.county, a.city].filter(Boolean).join(' '); var NZ = [[/auckland/i, 'NZ-AUK'], [/wellington/i, 'NZ-WGN'], [/canterbury|christchurch/i, 'NZ-CAN'], [/waikato|hamilton/i, 'NZ-WKO'], [/bay of plenty|tauranga/i, 'NZ-BOP'], [/otago|dunedin|queenstown/i, 'NZ-OTA'], [/northland/i, 'NZ-NTL'], [/hawke/i, 'NZ-HKB'], [/manawatu|whanganui/i, 'NZ-MWT'], [/taranaki/i, 'NZ-TKI'], [/nelson|marlborough|tasman/i, 'NZ-NSN'], [/southland/i, 'NZ-STL'], [/gisborne/i, 'NZ-GIS'], [/west coast/i, 'NZ-WTC']]; region = 'NZ-NAT'; for (var i = 0; i < NZ.length; i++) if (NZ[i][0].test(hay)) { region = NZ[i][1]; break; } }
-      if (!country) { toast('No local stations where you are. Everything else still plays - choose Australia or New Zealand under Where.'); return; }
-      savePrefs({ country: country, region: region, seenWelcome: true }); refresh(['stations']); paint();
-      toast('Stations in ' + regionLong(region));
-    });
-  }, function () { busy(false); toast('Location is off for this site. Pick a state under Where instead.'); }, { timeout: 12000, maximumAge: 600000 });
+  look(function (r) {
+    busy(false);
+    if (r === 'ok') { savePrefs({ nearMe: true, country: here.country, region: here.region, seenWelcome: true }); refresh(['stations']); paint(); toast(here.town ? 'Stations near ' + here.town + ', the closest first' : 'The stations closest to you'); return; }
+    if (prefs.nearMe && !here) { noPlace = true; refresh(['stations']); paint(); }
+    toast(r === 'denied' ? 'Location is off for this site. Pick a state under Where instead.'
+      : r === 'outside' ? 'No local stations where you are. Everything else still plays - choose Australia or New Zealand under Where.'
+      : 'Cannot find where you are just now. Try again in a moment, or pick a state under Where.');
+  });
+}
+/** Where you are, once more and quietly: when the page opens or comes back, and when Stations is pressed. It never puts up the browser's question by itself. */
+function keepUp() {
+  if (!prefs.nearMe || !catalog || looking || Date.now() - hereAt < 120000) return;
+  var was = here, then = function (r) {
+    if (r !== 'ok') noPlace = !here;
+    else if (here.region !== prefs.region) savePrefs({ country: here.country, region: here.region });
+    if (r !== 'ok' || here !== was) { refresh(['stations']); paint(); }
+  };
+  if (!navigator.geolocation || !navigator.permissions) { then('nofix'); return; }
+  navigator.permissions.query({ name: 'geolocation' }).then(function (p) { if (p.state === 'granted') look(then); else then('denied'); }, function () { then('nofix'); });
 }
 
 // ---------------------------------------------------------------- share
@@ -1434,23 +1509,24 @@ function pick(title, rows, choose, at) {
   var on = d.querySelector('.pk[aria-pressed=true]') || d.querySelector('.pk');
   if (on) { on.scrollIntoView({ block: 'center' }); on.focus({ preventScroll: true }); }
 }
+function showWhere(country, region) { savePrefs({ nearMe: false, country: country, region: region }); refresh(['stations']); paint(); }
 function pickWhere() {
   var regs = catalog.regions.slice().sort(function (a, b) { return a.order - b.order; });
-  var of = function (c) { return regs.filter(function (r) { return r.country === c; }).map(function (r) { return r.order === 0 ? { id: r.code, label: 'National', detail: 'heard ' + r.name, on: prefs.region === r.code } : { id: r.code, label: r.name, on: prefs.region === r.code }; }); };
-  var all = function (c) { return !prefs.region && prefs.country === c; };
-  pick('Where', [{ id: 'near', label: 'Near me', detail: 'uses your location', icon: 'location-arrow' }, { id: 'all', label: 'Everywhere', detail: 'Australia and New Zealand', on: all(null) },
+  var near = !!nearNow() || finding(), is = function (r) { return !near && prefs.region === r.code; };
+  var of = function (c) { return regs.filter(function (r) { return r.country === c; }).map(function (r) { return r.order === 0 ? { id: r.code, label: 'National', detail: 'heard ' + r.name, on: is(r) } : { id: r.code, label: r.name, on: is(r) }; }); };
+  var all = function (c) { return !near && !prefs.region && prefs.country === c; };
+  pick('Where', [{ id: 'near', label: 'Near me', detail: 'the closest first, uses your location', icon: 'location-arrow', on: near }, { id: 'all', label: 'Everywhere', detail: 'Australia and New Zealand', on: all(null) },
     { heading: true, label: 'Australia' }, { id: 'c:AU', label: 'All of Australia', on: all('AU') }].concat(of('AU'), [{ heading: true, label: 'New Zealand' }, { id: 'c:NZ', label: 'All of New Zealand', on: all('NZ') }], of('NZ')), function (id) {
     if (id === 'near') { nearMe(); return; }
     var r = regionOf(id);
-    savePrefs(id === 'all' ? { country: null, region: null } : r ? { country: r.country, region: r.code } : { country: id.slice(2), region: null });
-    refresh(['stations']); paint();
+    showWhere(id === 'all' ? null : r ? r.country : id.slice(2), r ? r.code : null);
   }, $('whereBtn'));
 }
 function pickGenre() {
   var has = {}; catalog.stations.forEach(function (s) { s.genres.forEach(function (g) { has[g] = true; }); });
   pick('Genre', [{ id: '', label: 'Any genre', on: !genre }].concat(catalog.genres.filter(function (g) { return has[g.id]; }).map(function (g) { return { id: g.id, label: g.name, on: genre === g.id }; })), function (id) { genre = id || null; refresh(['stations']); paint(); }, $('genreBtn'));
 }
-function pickSort(at) { pick('Sort', SORTS.map(function (x) { return { id: x[0], label: x[1], on: prefs.sort === x[0] }; }), function (id) { savePrefs({ sort: id }); refresh(['stations']); paint(); }, at); }
+function pickSort(at) { pick('Sort', SORTS.map(function (x) { return { id: x[0], label: sortName(x), on: prefs.sort === x[0] }; }), function (id) { savePrefs({ sort: id }); refresh(['stations']); paint(); }, at); }
 function pickStream(at) { var s = player.station; pick('Which stream?', s.streams.map(function (x, i) { return { id: String(i), label: streamName(x, i), on: i === player.streamIndex }; }), function (id) { chooseStream(Number(id)); }, at); }
 function pickHidden(at) {
   pick('Hidden stations', hiddenList().map(function (s) { return { id: s.id, label: s.name, detail: 'show it again' }; }), function (id) { toggleHidden(byId[id]); }, at);
@@ -1580,8 +1656,8 @@ var DO = {
   stream: function (s, b) { pickStream(b); }, rate: function (s, b) { if (s) rate(s, Number(b.dataset.n)); },
   air: function () { if ($('spkDlg').open) $('spkDlg').close(); speakers(); }, sonos: function () { drawSonos(); $('spkDlg').showModal(); },
   where: pickWhere, genre: pickGenre, sort: function (s, b) { pickSort(b); }, hidden: function (s, b) { pickHidden(b); },
-  near: nearMe, seen: function () { savePrefs({ seenWelcome: true }); $('hello').innerHTML = ''; },
-  clear: function () { query = ''; $('q').value = ''; $('qClear').hidden = true; genre = null; savePrefs({ region: null, country: null }); refresh(['stations']); paint(); },
+  near: nearMe, state: function () { var n = nearNow(); if (n) { showWhere(n.country, n.region); window.scrollTo(0, 0); } }, seen: function () { savePrefs({ seenWelcome: true }); $('hello').innerHTML = ''; },
+  clear: function () { query = ''; $('q').value = ''; $('qClear').hidden = true; genre = null; showWhere(null, null); },
   unsearch: function () { query = ''; $('q').value = ''; $('qClear').hidden = true; refresh(['stations']); paint(); $('q').focus(); },
   acct: function () { renderAcct(); if (!$('acctDlg').open) $('acctDlg').showModal(); },
   google: function () { signIn('google'); }, microsoft: function () { signIn('microsoft'); }, signout: function () { signOut(); },
@@ -1629,7 +1705,7 @@ var qTimer = null;
 $('q').addEventListener('input', function () { var v = $('q').value; $('qClear').hidden = !v; clearTimeout(qTimer); qTimer = setTimeout(function () { query = v; if (window.scrollY > 260) window.scrollTo(0, 0); refresh(['stations']); paint(); }, 120); });
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('q').blur(); });
 each('dialog', function (d) { d.addEventListener('close', function () { d.style.transform = ''; paint(); }); });
-document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { loadRatings(); if (player.wanted && player.state !== 'playing' && !reconnectTimer && Date.now() - lastProgressAt > 8000) scheduleReconnect('foreground'); } });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { loadRatings(); keepUp(); if (player.wanted && player.state !== 'playing' && !reconnectTimer && Date.now() - lastProgressAt > 8000) scheduleReconnect('foreground'); } });
 window.addEventListener('online', function () { if (player.wanted && player.state !== 'playing') { player.attempts = 0; startStream(player.streamIndex, 'online'); } });
 
 // The player open in two tabs: what one saves, the other takes on, so neither writes over the other's favourites.
@@ -1663,7 +1739,7 @@ function ready(fresh) {
 npShell($('panel')); npShell($('npIn'));
 takeReturn();
 renderAcct();
-loadCatalog().then(function () { ready(true); loadRatings(); syncNow(); });
+loadCatalog().then(function () { ready(true); loadRatings(); syncNow(); keepUp(); });
 if (catalog) { ready(); loadRatings(); }
 window.addEventListener('hashchange', function () { if (!linkedId()) return; if (player.wanted) stop(); ready(true); });
 })();

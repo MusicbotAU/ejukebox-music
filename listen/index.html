@@ -182,13 +182,15 @@ sitemap: false
 
   if (!id) { $('name').textContent = 'eJukebox Music'; $('sub').textContent = 'Every Australian and New Zealand station, free.'; $('card').querySelector('.play').classList.add('hidden'); setStatus(''); $('openApp').href = 'ejukeboxmusic://'; return; }
   fetch(CATALOG).then(function (r) { return r.json(); }).then(function (c) {
-    var st = null; for (var i = 0; i < c.stations.length; i++) if (c.stations[i].id === id) { st = c.stations[i]; break; }
+    var st = null, of = function (l) { for (var i = 0; l && !st && i < l.length; i++) if (l[i].id === id) st = l[i]; };
+    of(c.stations); var here = !!st; of(c.unsecured); // `unsecured`: only a plain http address, which a web page may not play and the app may
     // The catalog may override this, but the markup already carries the real
     // App Store link - stations.json has shipped appStoreUrl:null and this page
     // is a share target, so the button must work without the catalog.
     if (!android && c.app && c.app.appStoreUrl) $('getApp').href = c.app.appStoreUrl;
     if (!st) { $('name').textContent = 'Station not found'; $('sub').textContent = 'It may have changed. Open the app and search for it.'; playBtn.classList.add('hidden'); setStatus(''); return; }
-    show(st); poll(); setInterval(poll, 20000);
+    show(st); if (!here) { playBtn.classList.add('hidden'); setStatus('This one plays in the app'); return; }
+    poll(); setInterval(poll, 20000);
   }).catch(function () { $('name').textContent = 'Could not load the station list'; setStatus(''); });
 })();
 </script>
