@@ -927,6 +927,15 @@ function loaded() { return !!hls || audio.hasAttribute('src'); }
  * "Reconnecting". A new tap on play asks again.
  */
 var barred = {};
+/** Some servers (SEN, RSN) do not let a page's script read their playlist, and hls.js needs that. The browser's own player does not
+ *  ask: Edge and Chrome (since 142) play such a station themselves. own[url] = this address goes to the browser's own player. */
+var own = {}, OWN_HLS = !!document.createElement('audio').canPlayType('application/vnd.apple.mpegurl');
+function giveUpOn(url) {
+  barred[url] = true;
+  var s = player.station, next = s.streams.findIndex(function (x) { return !barred[x.url]; });
+  if (next >= 0) return startStream(next, 'next address');
+  player.wanted = false; clearTimers(); teardown(); setState('error'); paint();
+}
 function isBarred(url) { return fetch(url, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).then(function () { return true; }, function () { return false; }); }
 function clearTimers() { if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; } }
 /** swap: a new address goes straight in next, which stops the old one by itself and keeps a chosen AirPlay speaker. */
@@ -993,8 +1002,8 @@ function startStream(idx, reason) {
   if (s.appOnly) { s.streams.forEach(function (x) { barred[x.url] = true; }); player.wanted = false; clearTimers(); teardown(); setState('error'); paint(); return; }
   if (DESK && desk && !desk.node) { startedAt = Date.now(); setState('loading'); desk.ready.then(function () { if (player.wanted && player.station === s) startStream(idx, reason); }); return; }
   var nativeOnly = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent) && !!audio.canPlayType('application/vnd.apple.mpegurl');
-  var viaHls = stream.type === 'hls' && !nativeOnly && !!window.MediaSource;
-  var loud = DESK && !!desk && !closed[stream.url], el = loud ? desk.el : plainAudio;
+  var viaHls = stream.type === 'hls' && !nativeOnly && !!window.MediaSource && !own[stream.url];
+  var loud = DESK && !!desk && !closed[stream.url] && !own[stream.url], el = loud ? desk.el : plainAudio;
   clearTimers();
   teardown(!viaHls && el === audio);
   audio = el;
@@ -1007,7 +1016,7 @@ function startStream(idx, reason) {
     // A plain-http stream cannot play inside an https page: try the same address on https.
     url = url.replace(/^http:/, 'https:');
   }
-  var go = function () { var p = audio.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name === 'AbortError') return; /* another station took its place */ if (e && e.name === 'NotAllowedError') { player.wanted = false; stopSong(); setState('paused'); paint(); mediaSession(); toast('Press play to start'); } else scheduleReconnect('play refused'); }); };
+  var go = function () { var p = audio.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name === 'AbortError') return; /* another station took its place */ if (e && e.name === 'NotAllowedError') { player.wanted = false; stopSong(); setState('paused'); paint(); mediaSession(); toast('Press play to start'); } else if (own[stream.url]) return; /* the error event deals with it */ else scheduleReconnect('play refused'); }); };
   if (viaHls) {
     loadHls().then(function () {
       if (!player.wanted || player.station !== s || player.streamIndex !== idx) return;
@@ -1023,10 +1032,8 @@ function startStream(idx, reason) {
         isBarred(d.url || url).then(function (yes) {
           if (!player.wanted || hls !== mine) return;
           if (!yes) return lost();
-          barred[stream.url] = true;
-          var next = s.streams.findIndex(function (x) { return !barred[x.url]; });
-          if (next >= 0) return startStream(next, 'not for web pages');
-          player.wanted = false; teardown(); setState('error'); paint();
+          if (OWN_HLS) { own[stream.url] = true; return startStream(idx, 'the browser itself'); }
+          giveUpOn(stream.url);
         });
       });
     }).catch(function () { scheduleReconnect('hls.js unavailable'); });
@@ -1078,6 +1085,7 @@ function wire(el) {
     if (!player.wanted || !loaded()) return;
     var x = player.station.streams[player.streamIndex];
     if (desk && el === desk.el && !hls && !feed && !closed[x.url] && player.state !== 'playing') { closed[x.url] = true; startStream(player.streamIndex, 'plain'); return; } // the server says no to pages
+    if (own[x.url] && player.state !== 'playing' && player.state !== 'buffering') return giveUpOn(x.url);
     if (el === plainAudio) delete closed[x.url];                                                          // nor this way: it was the line, not the server
     scheduleReconnect('error');
   });
